@@ -4,7 +4,7 @@
 use egui::{Align, Button, Label, Layout, RichText, Sense, Ui, vec2};
 use token_usage_view_core::clock;
 use token_usage_view_core::number::{self, count, dollars, percent, tokens};
-use token_usage_view_core::period::{DAY, Period};
+use token_usage_view_core::period::{DAY, Period, Window};
 use token_usage_view_core::query::{self, Pairs};
 use token_usage_view_core::section::Section;
 use token_usage_view_core::usage::context::Context;
@@ -43,17 +43,18 @@ fn period_name(period: Period) -> String {
 }
 
 /// 上の行: 期間と班の札（セッションの画面は、戻る札と期間の札）。班の候補 `projects` は、いちばん後に読めた答えの物。
+/// `custom` は、`from`・`to` で直に決めた期間（読めた答えの物。ミリ秒）。夜の計器盤と観測台の両方が使う。
 pub fn filters(
     ui: &mut Ui,
     query: &Pairs,
-    usage: Option<&Usage>,
+    custom: Option<Window>,
     projects: &[String],
     asks: &mut Vec<Ask>,
 ) {
     let session = query::one(query, "session").is_some();
-    let custom = query::one(query, "from").is_some() || query::one(query, "to").is_some();
+    let direct = query::one(query, "from").is_some() || query::one(query, "to").is_some();
     let chosen = query::one(query, "period").and_then(Period::parse);
-    let shown = match (chosen, custom, session) {
+    let shown = match (chosen, direct, session) {
         (Some(period), _, _) => Some(period),
         (None, true, _) => None,
         (None, false, true) => Some(Period::Month),
@@ -70,12 +71,12 @@ pub fn filters(
                 asks.push(Ask::Set("period", Some(period.as_str().to_owned())));
             }
         }
-        if let Some(usage) = usage.filter(|u| u.period.is_none()) {
+        if let Some(window) = custom {
             let span = t_with(
                 "period-custom",
                 [
-                    ("from", clock::short(usage.window.from).into()),
-                    ("to", clock::short(usage.window.to).into()),
+                    ("from", clock::short(window.from).into()),
+                    ("to", clock::short(window.to).into()),
                 ],
             );
             ui.label(RichText::new(span).color(theme::FG));
@@ -138,7 +139,7 @@ pub fn show(ui: &mut Ui, usage: &Usage, opened: Option<&str>, asks: &mut Vec<Ask
 }
 
 /// 幅 `width` の枠の節。
-fn column(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui)) {
+pub fn column(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
         boxed(ui, |ui| {
             // 枠の内の余白（左右 14 と線）を除いた幅。
@@ -151,30 +152,25 @@ fn column(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui)) {
 /// 読んだ時刻と、読み切れなかった訳。
 fn notes(ui: &mut Ui, usage: &Usage) {
     ui.horizontal_wrapped(|ui| {
-        note(
-            ui,
-            t_with("as-of", [("time", clock::local(usage.as_of).into())]),
-        );
-        let read = count(i64::try_from(usage.read).unwrap_or(i64::MAX));
-        match usage.cut {
-            Some(Cut::Rows) => {
-                ui.label(
-                    RichText::new(t_with("cut-rows", [("read", read.into())])).color(theme::BAD),
-                );
-            }
-            Some(Cut::Time) => {
-                ui.label(
-                    RichText::new(t_with("cut-time", [("read", read.into())])).color(theme::BAD),
-                );
-            }
-            None => {}
-        }
+        read_notes(ui, usage.as_of, usage.read, usage.cut);
         if let Some(Section::Ready(previous)) = &usage.previous
             && previous.cut.is_some()
         {
             ui.label(RichText::new(t("previous-cut")).color(theme::BAD));
         }
     });
+}
+
+/// castlist が読み始めた時刻（`as_of`。ミリ秒）と、行を読み切れなかった訳（観測台も使う）。
+pub fn read_notes(ui: &mut Ui, as_of: i64, read: usize, cut: Option<Cut>) {
+    note(ui, t_with("as-of", [("time", clock::local(as_of).into())]));
+    let read = count(i64::try_from(read).unwrap_or(i64::MAX));
+    let why = match cut {
+        Some(Cut::Rows) => t_with("cut-rows", [("read", read.into())]),
+        Some(Cut::Time) => t_with("cut-time", [("read", read.into())]),
+        None => return,
+    };
+    ui.label(RichText::new(why).color(theme::BAD));
 }
 
 /// セッションの画面の頭。

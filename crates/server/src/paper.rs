@@ -2,7 +2,8 @@
 //! （[`usage::read`]。castlist の行を芯の計算でまとめる）で読み、その答え（[`Usage`]）から HTML と inline の SVG を組んで返す。
 //!
 //! - wasm も script も使わない。字は DOM に在るので、選んで写せ、ブラウザの検索と印刷が効く（`/paper.css` の `@media print`）。
-//! - 頁の頭に 3 つの見方の帯（夜の計器盤・紙面・観測台（準備中））を、URL の引数を引き継ぐ link で置く。期間と班の link も同じ。
+//! - 頁の頭に 3 つの見方の帯（夜の計器盤・紙面・観測台）を、URL の引数を引き継ぐ link で置く（観測台はセッションを持たないので、
+//!   `session` だけは引き継がない）。期間と班の link も同じ。
 //! - 言語は `Accept-Language` の初めの言葉（[`words::Lang::from_header`]）。字は画面と同じ訳の file から引く。
 //! - 引数の誤り（400）と、castlist に聞けない時（503）は、`/api/usage` と同じ状態と型の名（header `X-Amzn-Errortype`）で、
 //!   訳を HTML で返す。
@@ -18,6 +19,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use token_usage_view_core::clock;
 use token_usage_view_core::number::{self, count, dollars, percent, tokens};
+use token_usage_view_core::observatory::PATH as OBSERVATORY;
 use token_usage_view_core::period::Period;
 use token_usage_view_core::query::{self, Pairs};
 use token_usage_view_core::section::Section;
@@ -118,6 +120,15 @@ fn set(pairs: &Pairs, name: &str, value: Option<&str>) -> Pairs {
     out
 }
 
+/// 観測台へ渡す引数（観測台は `session` を受けないので外す）。
+fn without_session(pairs: &Pairs) -> Pairs {
+    pairs
+        .iter()
+        .filter(|(n, _)| n != "session")
+        .cloned()
+        .collect()
+}
+
 /// 頁の頭（`<head>` と、上の帯）。
 fn head(out: &mut String, pairs: &Pairs, words: Words) {
     let paper = words.t("view-paper");
@@ -129,14 +140,14 @@ fn head(out: &mut String, pairs: &Pairs, words: Words) {
     );
     let _ = write!(
         out,
-        r#"<header class="bar"><span class="name">{NAME}</span><span class="version">{version}</span><nav class="views"><a data-view="dashboard" href="{dashboard}">{dashboard_name}</a><a data-view="paper" aria-current="page" href="{paper_url}">{paper}</a><span data-view="observatory" class="soon">{observatory}</span></nav></header>"#,
+        r#"<header class="bar"><span class="name">{NAME}</span><span class="version">{version}</span><nav class="views"><a data-view="dashboard" href="{dashboard}">{dashboard_name}</a><a data-view="paper" aria-current="page" href="{paper_url}">{paper}</a><a data-view="observatory" href="{observatory_url}">{observatory}</a></nav></header>"#,
         version = escape(&words.t_with("version", [("version", VERSION.into())])),
         dashboard = escape(&query::url(PATH, pairs)),
         dashboard_name = escape(&words.t("view-dashboard")),
         paper_url = escape(&query::url(PAPER, pairs)),
         paper = escape(&paper),
-        observatory =
-            escape(&words.t_with("view-soon", [("view", words.t("view-observatory").into())])),
+        observatory_url = escape(&query::url(OBSERVATORY, &without_session(pairs))),
+        observatory = escape(&words.t("view-observatory")),
     );
 }
 
@@ -544,6 +555,16 @@ fn failed(refusal: &Refusal, pairs: &Pairs, words: Words) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 観測台への_link_は_session_を外して引数を引き継ぐ() {
+        let pairs =
+            query::parse("?session=019a0000-0000-7000-8000-000000000001&period=7d&project=ai");
+        assert_eq!(
+            query::url(OBSERVATORY, &without_session(&pairs)),
+            "/observatory?period=7d&project=ai"
+        );
+    }
 
     #[test]
     fn 字は_html_の印を包む() {

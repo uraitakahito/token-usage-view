@@ -1,5 +1,5 @@
-// castlist の代わり（ブラウザの試験と、公開する写しを撮る時だけが使う。作り物の data）。答えは、定義（model/castlist/）の
-// restJson1 の形で、token-usage-view が読む操作だけに答える（ほかのパスは 404）:
+// castlist と、host の負荷の Prometheus の代わり（ブラウザの試験と、公開する写しを撮る時だけが使う。作り物の data）。castlist の答えは、
+// 定義（model/castlist/）の restJson1 の形で、token-usage-view が読む操作だけに答える（ほかのパスは 404）:
 //   GET /healthz                                           ok
 //   GET /api/usage?from=&to=&maxResults=&nextToken=&sessionId=
 //                                                          castlist の ListUsage: 作り物のセッション 8 つの行（窓が 3 日まで
@@ -7,6 +7,8 @@
 //                                                          は 1 時間ごと）。ページは maxResults ごと
 //   GET /api/sessions/<id>                                 castlist の GetSession: 作り物のセッションの頭と、要約（compacted）の
 //                                                          出来事（直近 31 日）。無い id は 404
+//   GET /api/v1/query_range?query=&start=&end=&step=       Prometheus の HTTP API: node_load1{job="node"} の作り物の load（昼に高く
+//                                                          夜に低い形）。ほかの問いの字は 400（Prometheus の誤りの形）
 // 窓は token-usage-view が今の時刻から決めるので、行の時刻は、問いの引数（from・to）から作る。額は、時刻（時）から決まる数で
 // 作るので、同じ時の行は、いつ聞いても同じ（前の期間との差も出る）。
 //   STUB_LISTEN  待ち受ける所（既定は 127.0.0.1:0。取れた port を、起きた行 `listen=127.0.0.1:<port>` に出す）
@@ -164,6 +166,29 @@ function send(response, status, body, headers = {}) {
 }
 const error = (response, status, kind, message) => send(response, status, { message }, { 'x-amzn-errortype': kind });
 
+/** Prometheus の答えに読む問い（token-usage-view が決めた字）。 */
+const LOAD_QUERY = 'node_load1{job="node"}';
+
+/** 時刻 `t`（秒）の作り物の load（日本の昼に高く、夜に低い。少し揺らす）。 */
+function load(t) {
+  const hour = ((t / 3600 + 9) % 24 + 24) % 24;
+  const day = (Math.sin(((hour - 8) / 24) * 2 * Math.PI) + 1) / 2;
+  return Math.round((4 + 38 * day + 6 * Math.sin(t / 1700) + 3 * Math.sin(t / 310)) * 100) / 100;
+}
+
+/** Prometheus の query_range。 */
+function queryRange(url, response) {
+  const number = (name) => Number(url.searchParams.get(name));
+  const [start, end, step] = ['start', 'end', 'step'].map(number);
+  if (url.searchParams.get('query') !== LOAD_QUERY || !(step > 0) || !(start <= end)) {
+    return send(response, 400, { status: 'error', errorType: 'bad_data', error: '作り物の Prometheus が知らない問い' });
+  }
+  const values = [];
+  for (let t = start; t <= end; t += step) values.push([t, String(load(t))]);
+  const metric = { __name__: 'node_load1', instance: '127.0.0.1:9100', job: 'node' };
+  return send(response, 200, { status: 'success', data: { resultType: 'matrix', result: [{ metric, values }] } });
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
   if (request.method !== 'GET') return error(response, 405, 'MethodNotAllowed', 'GET だけ');
@@ -171,6 +196,7 @@ const server = createServer((request, response) => {
     return send(response, 200, { status: 'ok', version: '0.0.0', now: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') });
   }
   if (url.pathname === '/api/usage') return send(response, 200, usage(url));
+  if (url.pathname === '/api/v1/query_range') return queryRange(url, response);
   const asked = url.pathname.match(/^\/api\/sessions\/([^/]+)$/);
   if (asked) {
     const s = SESSIONS.find((s) => s.id === decodeURIComponent(asked[1]));

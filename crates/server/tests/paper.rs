@@ -113,7 +113,7 @@ async fn 紙面の額は_api_usage_と同じ答えから描き_数が揃う() {
     assert!(body.contains(">software-engineer $10.00</text>"), "{body}");
     assert!(body.contains(">tpm $5.00</text>"), "{body}");
     assert!(body.contains("額の流れ: model → 役割 → 課題"));
-    // 上の帯の link は、引数を引き継ぐ。観測台は準備中で link でない。
+    // 上の帯の link は、引数を引き継ぐ（観測台も）。
     let carried = WINDOW.replace('&', "&amp;");
     assert!(
         body.contains(&format!(r#"data-view="dashboard" href="/?{carried}""#)),
@@ -122,7 +122,9 @@ async fn 紙面の額は_api_usage_と同じ答えから描き_数が揃う() {
     assert!(body.contains(&format!(
         r#"data-view="paper" aria-current="page" href="/paper?{carried}""#
     )));
-    assert!(body.contains(r#"<span data-view="observatory" class="soon">観測台（準備中）</span>"#));
+    assert!(body.contains(&format!(
+        r#"<a data-view="observatory" href="/observatory?{carried}">観測台</a>"#
+    )));
     // 班の link も、引数を引き継いで班だけを替える。
     assert!(
         body.contains(&format!(r#"href="/paper?{carried}&amp;project=ai""#)),
@@ -140,7 +142,7 @@ async fn 英語のブラウザには英語で返す() {
     html_headers(&headers, &body);
     assert!(body.starts_with(r#"<!doctype html><html lang="en">"#));
     assert!(body.contains("Cost flow: model → role → subject"));
-    assert!(body.contains("Observatory (coming soon)"));
+    assert!(body.contains(">Observatory</a>"));
 }
 
 #[tokio::test]

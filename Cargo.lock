@@ -3422,6 +3422,8 @@ dependencies = [
  "fluent-bundle",
  "http-body 1.1.0",
  "http-body-util",
+ "hyper 1.13.0",
+ "hyper-util",
  "serde",
  "serde_json",
  "sha2",
@@ -3459,6 +3461,7 @@ version = "0.2.0"
 dependencies = [
  "form_urlencoded",
  "serde",
+ "serde_json",
  "time",
 ]
 

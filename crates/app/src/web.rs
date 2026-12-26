@@ -1,10 +1,11 @@
 //! ブラウザの入口（wasm の時だけ）。JavaScript（`boot.js`）が [`WebHandle`] を作り、canvas を渡して起こす。
 //!
 //! 画面（[`App`]）を canvas に出す。ここは薄い層:
-//! - ブラウザの言葉（`navigator.language`）と、開いた URL の引数（`location.search`）を渡す。戻る・進む（`popstate`）でも渡し直す。
+//! - ブラウザの言葉（`navigator.language`）と、開いた URL の path と引数（`location.pathname`・`location.search`）を渡す。戻る・進む
+//!   （`popstate`）でも渡し直す。
 //! - 画面の頼み（[`Effect`]）を行う: 同じ源の server の `/api/…` を読む（ehttp。ブラウザの fetch。CSP の `connect-src 'self'`）・
 //!   URL を替えて履歴に積む・ほかの見方（紙面）の頁を開く。
-//! - 画面の今の状態を、`document.body` の `data-` の欄に書く（`data-state`・`data-lang`・`data-view`・`data-usage`。ブラウザの
+//! - 画面の今の状態を、`document.body` の `data-` の欄に書く（`data-state`・`data-lang`・`data-view`・`data-usage`・`data-load`。ブラウザの
 //!   試験が読む）。
 //! - 起こしたら canvas に focus を置く（egui は canvas の key だけを聞く）。
 use std::cell::Cell;
@@ -91,7 +92,7 @@ impl Shell {
             }
         }
         Self {
-            app: App::new(lang, &search()),
+            app: App::new(lang, &location()),
             answers: channel(),
             popped,
             _popstate: popstate,
@@ -153,7 +154,7 @@ impl eframe::App for Shell {
             self.app.answered(id, answer);
         }
         if self.popped.take() {
-            self.app.moved(&search());
+            self.app.moved(&location());
         }
         self.app.ui(ui);
         let ctx = ui.ctx().clone();
@@ -168,10 +169,11 @@ impl eframe::App for Shell {
     }
 }
 
-/// 今の URL の引数（`?…`）。
-fn search() -> String {
+/// 今の URL の path と引数（`/observatory?…`）。
+fn location() -> String {
     web_sys::window()
-        .and_then(|window| window.location().search().ok())
+        .map(|window| window.location())
+        .map(|at| at.pathname().unwrap_or_default() + &at.search().unwrap_or_default())
         .unwrap_or_default()
 }
 
@@ -189,6 +191,7 @@ fn write(status: &Status) {
         ("lang", status.lang),
         ("view", status.view),
         ("usage", status.usage),
+        ("load", status.load),
     ] {
         if let Err(error) = data.set(name, value) {
             log::warn!("data-{name} を書けない: {error:?}");
