@@ -3411,7 +3411,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "token-usage-view"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aws-smithy-http-client",
  "aws-smithy-runtime-api",
@@ -3438,7 +3438,7 @@ dependencies = [
 
 [[package]]
 name = "token-usage-view-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "eframe",
  "egui",
@@ -3457,7 +3457,7 @@ dependencies = [
 
 [[package]]
 name = "token-usage-view-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "form_urlencoded",
  "serde",
