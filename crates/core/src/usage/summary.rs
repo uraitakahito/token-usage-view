@@ -8,8 +8,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use super::labels::{self, project_matches};
 use super::long::{self, Long};
-use super::{Costs, PROJECT, ROLE, Row, SUBJECT, Session, Tokens};
+use super::{Costs, Row, Session, Tokens};
 use crate::clock::OFFSET;
 use crate::period::{HOUR, Window};
 
@@ -31,7 +32,10 @@ pub struct Total {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Choice {
+    /// 見せる名（folder の終わりの名。ほかの班と重なれば path。[`labels::project_names`]）。画面は、この名を引数 `project` に渡す。
     pub name: String,
+    /// ラベル `tpm.project` の値（project の folder の path）。
+    pub path: String,
     /// 期間に行のあるセッションの数。
     pub sessions: usize,
 }
@@ -106,23 +110,60 @@ pub struct Tally {
     pub long: Long,
 }
 
-/// セッションのラベル `key` の値。
-fn label<'a>(of: &HashMap<&str, &'a Session>, id: &str, key: &str) -> Option<&'a str> {
-    of.get(id)?.labels.get(key).map(String::as_str)
+/// セッションの班の path（ラベル `tpm.project`）。
+fn project<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
+    labels::project(&of.get(id)?.labels)
 }
 
-/// 期間の内で、班 `project` のセッションの行（班が無ければ、期間の内の行みな）。
+/// セッションの役割と課題（[`labels`] の決まり。`ListUsage` の行のセッションは種類が分からないので、種類では分けない）。
+fn role<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
+    let session = of.get(id)?;
+    labels::role(&session.name, &session.labels)
+}
+
+/// 課題の Key の見せる綴り（大小をそろえた鍵ごとに 1 つ。ラベルから取った綴りを、名から読んだ綴りより先に使う）。
+fn spellings<'a>(of: &HashMap<&str, &'a Session>) -> HashMap<String, &'a str> {
+    let mut out: HashMap<String, (&'a str, bool)> = HashMap::new();
+    let mut ids: Vec<&&str> = of.keys().collect();
+    ids.sort();
+    for id in ids {
+        let session = of[*id];
+        if let Some((key, labelled)) = labels::subject_from(&session.name, &session.labels, None) {
+            let slot = out.entry(labels::fold(key)).or_insert((key, labelled));
+            if labelled && !slot.1 {
+                *slot = (key, true);
+            }
+        }
+    }
+    out.into_iter()
+        .map(|(fold, (key, _))| (fold, key))
+        .collect()
+}
+
+fn subject<'a>(
+    of: &HashMap<&str, &'a Session>,
+    spelled: &HashMap<String, &'a str>,
+    id: &str,
+) -> Option<&'a str> {
+    let session = of.get(id)?;
+    let key = labels::subject(&session.name, &session.labels, None)?;
+    Some(spelled.get(&labels::fold(key)).copied().unwrap_or(key))
+}
+
+/// 期間の内で、班 `wanted`（見せる名か path。[`labels::project_matches`]）のセッションの行（班が無ければ、期間の内の行みな）。
 pub fn pick<'a>(
     window: Window,
     rows: &'a [Row],
     sessions: &[Session],
-    project: Option<&str>,
+    wanted: Option<&str>,
 ) -> Vec<&'a Row> {
     let of: HashMap<&str, &Session> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
     rows.iter()
         .filter(|row| window.contains(row.to_at))
         .filter(|row| {
-            project.is_none_or(|project| label(&of, &row.session_id, PROJECT) == Some(project))
+            wanted.is_none_or(|wanted| {
+                project(&of, &row.session_id).is_some_and(|path| project_matches(path, wanted))
+            })
         })
         .collect()
 }
@@ -155,6 +196,7 @@ pub fn tally(
 ) -> Tally {
     let of: HashMap<&str, &Session> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
     let projects = projects(window, rows, &of);
+    let spelled = spellings(&of);
     let picked = pick(window, rows, sessions, project);
     let mut costs = Costs::default();
     for row in &picked {
@@ -162,35 +204,38 @@ pub fn tally(
     }
     let models = models(&picked);
     let spans = spans(window, step, &picked, &models);
-    let group = |key: &str| groups(&picked, |row| label(&of, &row.session_id, key));
+
     Tally {
         projects,
         total: sum(&picked),
         costs,
         models,
         spans,
-        roles: group(ROLE),
-        subjects: group(SUBJECT),
-        sessions: lines(&picked, &of),
+        roles: groups(&picked, |row| role(&of, &row.session_id)),
+        subjects: groups(&picked, |row| subject(&of, &spelled, &row.session_id)),
+        sessions: lines(&picked, &of, &spelled),
         long: long::summarize(&picked),
     }
 }
 
-/// 班の候補（期間の内の行のあるセッションの、ラベル `tpm.project` の値）。
+/// 班の候補（期間の内の行のあるセッションの、ラベル `tpm.project` の path ごと。見せる名は [`labels::project_names`]）。
 fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session>) -> Vec<Choice> {
     let mut seen: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for row in rows.iter().filter(|row| window.contains(row.to_at)) {
-        if let Some(project) = label(of, &row.session_id, PROJECT) {
-            seen.entry(project).or_default().insert(&row.session_id);
+        if let Some(path) = project(of, &row.session_id) {
+            seen.entry(path).or_default().insert(&row.session_id);
         }
     }
+    let names = labels::project_names(seen.keys().copied());
     let mut out: Vec<Choice> = seen
         .into_iter()
-        .map(|(name, ids)| Choice {
-            name: name.to_owned(),
+        .map(|(path, ids)| Choice {
+            name: names[path].to_owned(),
+            path: path.to_owned(),
             sessions: ids.len(),
         })
         .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
     // 安定な並べ替えなので、同じ数の間は名の順のまま。
     out.sort_by_key(|choice| std::cmp::Reverse(choice.sessions));
     out
@@ -298,7 +343,11 @@ struct LineSum<'a> {
     effort: Option<(i64, &'a str)>,
 }
 
-fn lines(rows: &[&Row], of: &HashMap<&str, &Session>) -> Vec<Line> {
+fn lines(
+    rows: &[&Row],
+    of: &HashMap<&str, &Session>,
+    spelled: &HashMap<String, &str>,
+) -> Vec<Line> {
     let mut sums: BTreeMap<&str, LineSum> = BTreeMap::new();
     for row in rows {
         let sum = sums.entry(row.session_id.as_str()).or_default();
@@ -328,8 +377,8 @@ fn lines(rows: &[&Row], of: &HashMap<&str, &Session>) -> Vec<Line> {
             Line {
                 id: id.to_owned(),
                 name: of.get(id).map(|s| s.name.clone()),
-                role: label(of, id, ROLE).map(str::to_owned),
-                subject: label(of, id, SUBJECT).map(str::to_owned),
+                role: role(of, id).map(str::to_owned),
+                subject: subject(of, spelled, id).map(str::to_owned),
                 model,
                 effort: sum.effort.map(|(_, effort)| effort.to_owned()),
                 requests: sum.requests,
@@ -353,7 +402,8 @@ mod tests {
     use super::*;
     use crate::clock::parse;
     use crate::period::{DAY, Period, previous, step, window};
-    use crate::usage::Parts;
+    use crate::usage::labels::KEY;
+    use crate::usage::{PROJECT, Parts, ROLE, SUBJECT};
 
     fn at(text: &str) -> i64 {
         parse(text).unwrap()
@@ -394,19 +444,51 @@ mod tests {
         }
     }
 
+    const AI: &str = "/work/projects/ai";
+    const WEB: &str = "/work/projects/web";
+
+    /// 本物の形のラベル: 班は folder の path。開発者は tpm.subject が無く tpm.key が課題、tpm は課題をまたぐ。
     fn sessions() -> Vec<Session> {
         vec![
             session(
                 "a",
-                &[
-                    (PROJECT, "ai"),
-                    (ROLE, "software-engineer"),
-                    (SUBJECT, "AI-1"),
-                ],
+                &[(PROJECT, AI), (ROLE, "software-engineer"), (KEY, "AI-1")],
             ),
-            session("b", &[(PROJECT, "ai"), (ROLE, "tpm")]),
-            session("c", &[(PROJECT, "web"), (ROLE, "software-engineer")]),
+            session("b", &[(PROJECT, AI), (ROLE, "tpm"), (KEY, "tpm/ai")]),
+            session(
+                "c",
+                &[(PROJECT, WEB), (ROLE, "staff-engineer"), (KEY, "W-2.staff")],
+            ),
         ]
+    }
+
+    #[test]
+    fn 課題は_大小をそろえて束ね_ラベルの綴りで見せる() {
+        let mut named = session("n", &[(PROJECT, AI)]);
+        "ai-1-swe.1".clone_into(&mut named.name);
+        let sessions = vec![
+            named,
+            session(
+                "s",
+                &[(PROJECT, AI), (ROLE, "staff-engineer"), (SUBJECT, "AI-1")],
+            ),
+        ];
+        let rows = [
+            row("n", "2026-12-26T09:00:00Z", "claude-opus-5-5", 300),
+            row("s", "2026-12-26T09:00:00Z", "claude-opus-5-5", 100),
+        ];
+        let t = tally(day(), HOUR, &rows, &sessions, None);
+        let subjects: Vec<_> = t
+            .subjects
+            .iter()
+            .map(|g| (g.name.as_deref(), g.sessions, g.cost))
+            .collect();
+        assert_eq!(subjects, [(Some("AI-1"), 2, 400)]);
+        assert!(
+            t.sessions
+                .iter()
+                .all(|line| line.subject.as_deref() == Some("AI-1"))
+        );
     }
 
     /// 2026-12-26 10:00 UTC までの 24 時間。
@@ -484,16 +566,39 @@ mod tests {
             [
                 Choice {
                     name: "ai".into(),
+                    path: AI.into(),
                     sessions: 2
                 },
                 Choice {
                     name: "web".into(),
+                    path: WEB.into(),
                     sessions: 1
                 },
             ]
         );
         let all = tally(day(), HOUR, &rows, &sessions(), None);
         assert_eq!(all.total.cost, 15);
+        // path でも絞れる。
+        assert_eq!(
+            tally(day(), HOUR, &rows, &sessions(), Some(WEB)).total.cost,
+            1
+        );
+    }
+
+    #[test]
+    fn 終わりの名が重なる班は_path_で見せ_終わりの名ならみな当たる() {
+        let mut all = sessions();
+        all.push(session("d", &[(PROJECT, "/other/ai")]));
+        let rows = [
+            row("a", "2026-12-26T09:00:00Z", "m", 3),
+            row("d", "2026-12-26T09:00:00Z", "m", 4),
+        ];
+        let t = tally(day(), HOUR, &rows, &all, None);
+        let names: Vec<_> = t.projects.iter().map(|c| c.name.as_str()).collect();
+        // 重なる班は path で見せる（名の順）。
+        assert_eq!(names, ["/other/ai", AI]);
+        assert_eq!(tally(day(), HOUR, &rows, &all, Some(AI)).total.cost, 3);
+        assert_eq!(tally(day(), HOUR, &rows, &all, Some("ai")).total.cost, 7);
     }
 
     #[test]
@@ -537,8 +642,9 @@ mod tests {
         assert_eq!(
             roles,
             [
-                (Some("software-engineer"), 2, 550),
+                (Some("software-engineer"), 1, 450),
                 (Some("tpm"), 1, 200),
+                (Some("staff-engineer"), 1, 100),
                 (None, 1, 100)
             ]
         );
@@ -547,7 +653,11 @@ mod tests {
             .iter()
             .map(|g| (g.name.as_deref(), g.cost))
             .collect();
-        assert_eq!(subjects, [(Some("AI-1"), 450), (None, 400)]);
+        // 課題は tpm.key（メンバーの Key は親）から。tpm は課題をまたぐので無し。
+        assert_eq!(
+            subjects,
+            [(Some("AI-1"), 450), (None, 300), (Some("W-2"), 100)]
+        );
         let a = &t.sessions[0];
         assert_eq!(
             (

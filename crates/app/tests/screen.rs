@@ -133,10 +133,12 @@ fn usage(session: Option<Section<SessionHead>>) -> Usage {
             projects: vec![
                 Choice {
                     name: "ai".into(),
+                    path: "/work/projects/ai".into(),
                     sessions: 2,
                 },
                 Choice {
                     name: "web-capture".into(),
+                    path: "/work/projects/web-capture".into(),
                     sessions: 1,
                 },
             ],
@@ -331,10 +333,17 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
     let head = SessionHead {
         id: SE1.into(),
         name: "ai-118-swe.1".into(),
-        labels: vec![("tpm.role".into(), "software-engineer".into())],
+        labels: vec![
+            ("tpm.key".into(), "AI-118".into()),
+            ("tpm.project".into(), "/work/projects/ai".into()),
+            ("tpm.role".into(), "software-engineer".into()),
+        ],
         model: Some("claude-opus-5-5".into()),
         effort: Some("high".into()),
         cli: Some("claude".into()),
+        project: Some("ai".into()),
+        role: Some("software-engineer".into()),
+        subject: Some("AI-118".into()),
         window: Some(CompactWindow {
             tokens: 200_000,
             set: true,
@@ -351,6 +360,7 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
     harness.get_by_label("セッション ai-118-swe.1");
     harness.get_by_label("model claude-opus-5-5 · effort high");
     harness.get_by_label("tpm.role: software-engineer");
+    harness.get_by_label("班 ai · 役割 software-engineer · 課題 AI-118");
     // 文脈の伸びの図: いちばん大きい数と要約の回数、図、線の見方（窓の在るセッション）。
     harness.get_by_label("いちばん大きい 150.0 K tokens・要約 1 回");
     harness.get_by_label("文脈の伸びの図（いちばん大きい 150.0 K tokens）");

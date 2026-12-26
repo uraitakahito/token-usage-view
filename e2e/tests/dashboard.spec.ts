@@ -34,10 +34,28 @@ for (const { url, asked, view, period } of [
       expect(json.session.data.window).toEqual({ tokens: 200000, set: true });
       expect(json.session.data.compactions.length).toBeGreaterThan(0);
       expect(json.context.peaks.length).toBeGreaterThan(0);
+      // 班は folder の終わりの名、課題は tpm.key から（tpm.subject の無い開発者のセッション）。
+      expect(json.session.data).toMatchObject({ project: 'ai', role: 'software-engineer', subject: 'AI-118' });
     } else {
       expect(json.previous.state).toBe('ready');
       expect(json.context).toBeNull();
-      expect(json.tally.projects.map((p: any) => p.name)).toEqual(expect.arrayContaining(['ai', 'web-capture', 'four-keys']));
+      // 班の札は folder の終わりの名（引数も、この名で受ける）。path は答えの `path` に。
+      const names = json.tally.projects.map((p: any) => p.name);
+      expect(names).toEqual(expect.arrayContaining(['ai', 'four-keys']));
+      expect(names.every((name: string) => !name.includes('/'))).toBe(true);
+      expect(json.tally.projects.find((p: any) => p.name === 'ai').path).toBe('/work/projects/ai');
+      // 課題は tpm.subject → tpm.key の親 → 名の順。課題をまたぐ役割（tpm・director・devops・auditor）は課題を持たない。
+      const subject = (name: string) => json.tally.sessions.find((s: any) => s.name === name)?.subject ?? null;
+      if (url === '/') {
+        expect(subject('capture-475-swe.1')).toBe('CAPTURE-475');
+        expect(subject('ai-118-staff.1')).toBe('AI-118');
+        expect(subject('tpm.1')).toBeNull();
+        expect(subject('director.1')).toBeNull();
+        expect(json.tally.subjects.map((g: any) => g.name)).toEqual(expect.arrayContaining(['AI-118', 'CAPTURE-475', 'FK-12', null]));
+      } else {
+        // project=ai は path /work/projects/ai の班に当たる。
+        expect(json.tally.sessions.map((s: any) => s.name).sort()).toEqual(['ai-118-staff.1', 'ai-118-swe.1', 'audit.1', 'tpm.1']);
+      }
     }
     await expect(body(page)).toHaveAttribute('data-usage', 'ready');
     await expect(body(page)).toHaveAttribute('data-view', view);

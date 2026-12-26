@@ -36,11 +36,12 @@ pub fn split_row(session: &str, at: &str, times: i64) -> Value {
     row
 }
 
-/// 行に出てきたセッション（SE1 は班 ai の software-engineer、SE2 は班 web の tpm）。
+/// 行に出てきたセッション（本物の形のラベル。班は folder の path、課題は tpm.key。SE1 は班 ai の software-engineer、SE2 は班
+/// web の tpm）。
 pub fn sessions() -> Vec<Value> {
     vec![
-        json!({"id": SE1, "name": "se.1", "labels": {"tpm.role": "software-engineer", "tpm.project": "ai", "tpm.subject": "AI-118"}}),
-        json!({"id": SE2, "name": "tpm.1", "labels": {"tpm.role": "tpm", "tpm.project": "web"}}),
+        json!({"id": SE1, "name": "se.1", "labels": {"tpm.role": "software-engineer", "tpm.project": "/work/projects/ai", "tpm.key": "AI-118"}}),
+        json!({"id": SE2, "name": "tpm.1", "labels": {"tpm.role": "tpm", "tpm.project": "/work/projects/web", "tpm.key": "tpm/web"}}),
     ]
 }
 
@@ -74,7 +75,7 @@ pub fn session(id: &str, recent: &str) -> Value {
     ];
     json!({
         "id": id, "name": "se.1", "kind": "ai", "issuer": "tpm", "sentAt": at, "receivedAt": at, "clockSkew": false,
-        "labels": {"tpm.subject": "AI-118", "tpm.role": "software-engineer", "tpm.compact-window": "200000"},
+        "labels": {"tpm.key": "AI-118.staff", "tpm.role": "staff-engineer", "tpm.project": "/work/projects/ai", "tpm.compact-window": "200000"},
         "bindings": [], "currentBindings": [], "events": events, "settings": [],
         "currentSettings": {"sessionId": id, "model": "claude-opus-5-5", "effort": "high", "source": "requested",
             "sentAt": at, "receivedAt": at, "clockSkew": false},

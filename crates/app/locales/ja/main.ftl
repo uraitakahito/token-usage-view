@@ -75,6 +75,7 @@ session-open = このセッションだけを見る
 # セッションの画面
 session-title = セッション { $name }
 session-model = model { $model } · effort { $effort }
+session-place = 班 { $project } · 役割 { $role } · 課題 { $subject }
 cli = CLI { $cli }
 session-unread = セッションの名とラベルを読めません（{ $why }）
 

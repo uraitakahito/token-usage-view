@@ -3,9 +3,10 @@
 //! - [`Row`]・[`Session`] は、castlist の `ListUsage` の行と、行に出てきたセッション（server が castlist の型から写す。芯は呼ぶ側の
 //!   crate に依らない）。
 //! - [`summary`]: 全体・model ごとの額の移り・役割ごと・課題ごと・セッションごと。[`long`]: 長い入力の割増。
-//!   [`context`]: セッションの画面の、文脈の伸びの図。
+//!   [`context`]: セッションの画面の、文脈の伸びの図。[`labels`]: ラベルから役割・課題・班を読む決まり。
 //! - どれも純な計算（HTTP・時計・file に触れない。今の時刻は、呼ぶ側が渡す）。
 pub mod context;
+pub mod labels;
 pub mod long;
 pub mod summary;
 
@@ -202,6 +203,10 @@ pub struct SessionHead {
     pub effort: Option<String>,
     /// セッションを動かす CLI の名。
     pub cli: Option<String>,
+    /// 班の見せる名（folder の終わりの名。[`labels::project_name`]）・役割・課題（[`labels`] の決まり）。
+    pub project: Option<String>,
+    pub role: Option<String>,
+    pub subject: Option<String>,
     /// 自動の圧縮の窓（Claude Code のセッションだけ。[`context::compact_window`]）。
     pub window: Option<context::CompactWindow>,
     /// 期間の内の要約（圧縮）の時刻（castlist の出来事 `compacted`。時刻の順）。

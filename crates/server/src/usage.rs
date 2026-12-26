@@ -3,12 +3,14 @@
 //!
 //! - 期間は `period`（既定 `24h`。セッションの画面は既定 `30d`）か、`from` と `to`（RFC 3339。2 つとも。31 日まで）。
 //!   2 つの決め方は重ねない。
-//! - 班（`project`）は castlist に渡さず、引いた行をここで絞る（絞っても班の候補が減らないように）。
+//! - 班（`project`）は、班の見せる名（folder の終わりの名）か path（ラベル `tpm.project` の値）。castlist には渡さず、引いた行を
+//!   ここで絞る（絞っても班の候補が減らないように。[`labels::project_matches`]）。
 //! - 計器盤は、前の期間（[`period::previous`]。今の期間の過ぎた分と同じだけ）の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
 //! - セッションの画面（`session`）は、そのセッションの行（castlist の `ListUsage` の `sessionId`）と、セッションの頭
 //!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。頭からは自動の圧縮の窓（ラベルと CLI）と
 //!   期間の内の要約の時刻（出来事）を、行からは文脈の伸びの図の分（[`context`]）を作る。
 //! - 期間の行を引けなければ、誤りの答え（[`crate::errors::Refusal`]）。答えは控えない（聞かれるたびに聞き直す）。
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use aws_smithy_types::{Document, Number};
@@ -22,6 +24,7 @@ use token_usage_view_core::period::{self, MAX_DAYS, Misfit, Period, Window};
 use token_usage_view_core::section::Section;
 use token_usage_view_core::text::Text;
 use token_usage_view_core::usage::context::{self, Compaction, Context};
+use token_usage_view_core::usage::labels;
 use token_usage_view_core::usage::summary::{self, Tally};
 use token_usage_view_core::usage::{
     Bucket, LongCount, Parts, Previous, Row, Session, SessionHead, Tokens, Usage,
@@ -224,8 +227,12 @@ fn row(row: &castlist_client::types::Usage) -> Row {
 
 /// セッションの画面の頭。
 fn heading(out: GetSessionOutput, window: Window) -> SessionHead {
-    let mut labels: Vec<(String, String)> = out.labels.into_iter().collect();
-    labels.sort();
+    let map: BTreeMap<String, String> = out.labels.into_iter().collect();
+    // 班・役割・課題は、計器盤と同じ決まりで読む（人のセッションは課題を持たない）。
+    let project = labels::project(&map).map(|path| labels::project_name(path).to_owned());
+    let role = labels::role(&out.name, &map).map(str::to_owned);
+    let subject = labels::subject(&out.name, &map, Some(&out.kind)).map(str::to_owned);
+    let labels: Vec<(String, String)> = map.into_iter().collect();
     let settings = out.current_settings;
     let mut compactions: Vec<Compaction> = out
         .events
@@ -246,6 +253,9 @@ fn heading(out: GetSessionOutput, window: Window) -> SessionHead {
         model: settings.as_ref().map(|s| s.model.clone()),
         effort: settings.map(|s| s.effort),
         cli: out.cli,
+        project,
+        role,
+        subject,
         compactions,
     }
 }
