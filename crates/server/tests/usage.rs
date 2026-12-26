@@ -97,6 +97,7 @@ async fn 計器盤は_今と前の期間を聞いて_まとめて返す() {
     assert_eq!(roles, [Some("software-engineer"), Some("tpm")]);
     let projects: Vec<_> = tally.projects.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(projects, ["ai", "web"]);
+    assert_eq!(tally.projects[0].path, "/work/projects/ai");
     assert_eq!(tally.spans.len(), 24);
     let Some(Section::Ready(previous)) = &answer.previous else {
         panic!("前の期間: {:?}", answer.previous);
@@ -185,7 +186,19 @@ async fn セッションの画面は_そのセッションの行と頭を聞き_
     );
     // ラベルは鍵の順。
     let keys: Vec<_> = head.labels.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["tpm.compact-window", "tpm.role", "tpm.subject"]);
+    assert_eq!(
+        keys,
+        ["tpm.compact-window", "tpm.key", "tpm.project", "tpm.role"]
+    );
+    // 班は folder の終わりの名、課題はメンバーの Key の親。
+    assert_eq!(
+        (
+            head.project.as_deref(),
+            head.role.as_deref(),
+            head.subject.as_deref()
+        ),
+        (Some("ai"), Some("staff-engineer"), Some("AI-118"))
+    );
     // 自動の圧縮の窓はラベルから。要約は期間の内の物だけ（2026-01-01 の物は入れない）で、前と後のトークンの数を読む。
     assert_eq!(
         head.window,

@@ -209,6 +209,17 @@ fn session_head(ui: &mut Ui, head: &Section<SessionHead>) {
                     ],
                 );
                 ui.label(setting);
+                // 班・役割・課題（計器盤の表と同じ決まりで、server が読んだ物）。
+                let or_none =
+                    |value: &Option<String>| value.clone().unwrap_or_else(|| none.clone());
+                ui.label(t_with(
+                    "session-place",
+                    [
+                        ("project", or_none(&head.project).into()),
+                        ("role", or_none(&head.role).into()),
+                        ("subject", or_none(&head.subject).into()),
+                    ],
+                ));
                 if let Some(cli) = &head.cli {
                     ui.label(
                         RichText::new(t_with("cli", [("cli", cli.clone().into())]))

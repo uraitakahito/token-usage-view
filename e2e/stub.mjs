@@ -15,17 +15,21 @@ import { createServer } from 'node:http';
 const HOUR = 3_600_000;
 const iso = (millis) => new Date(millis).toISOString();
 
-/** 作り物のセッション（id・名・役割・班・課題・model・effort・1 時間の額の目安（100 万分の 1 ドル））。 */
+/**
+ * 作り物のセッション（id・名・役割・班の folder の終わりの名・tpm.key・tpm.subject・model・effort・1 時間の額の目安（100 万分の 1
+ * ドル））。ラベルは本物の形に寄せる: 班（tpm.project）は folder の path、開発者は tpm.subject を持たず tpm.key が課題の Key、
+ * Staff は tpm.subject とメンバーの Key（`<課題>.staff`）、tpm・director・devops・auditor は課題をまたぐ Key。
+ */
 const SESSIONS = [
-  ['019a0000-0000-7000-8000-000000000001', 'ai-118-swe.1', 'software-engineer', 'ai', 'AI-118', 'claude-opus-5-5', 'high', 420_000],
-  ['019a0000-0000-7000-8000-000000000002', 't-nast-swe.2', 'software-engineer', 'web-capture', 't-nast', 'claude-opus-5-5', 'high', 320_000],
-  ['019a0000-0000-7000-8000-000000000003', 'tpm.ai', 'tpm', 'ai', null, 'claude-opus-5-5', 'high', 210_000],
-  ['019a0000-0000-7000-8000-000000000004', 'ai-118.staff', 'staff-engineer', 'ai', 'AI-118', 'claude-sonnet-5-6', 'high', 150_000],
-  ['019a0000-0000-7000-8000-000000000005', 'director.eng', 'director', 'ai', null, 'claude-opus-5-5', 'medium', 180_000],
-  ['019a0000-0000-7000-8000-000000000006', 'ops.1', 'devops-engineer', 'four-keys', 'FK-12', 'gpt-6.3-astra', 'medium', 90_000],
-  ['019a0000-0000-7000-8000-000000000007', 'audit.1', 'auditor', 'ai', null, 'claude-haiku-5-5', 'low', 60_000],
-  ['019a0000-0000-7000-8000-000000000008', 'fk-12-swe.1', 'software-engineer', 'four-keys', 'FK-12', 'claude-sonnet-5-6', 'high', 110_000],
-].map(([id, name, role, project, subject, model, effort, rate]) => ({ id, name, role, project, subject, model, effort, rate }));
+  ['019a0000-0000-7000-8000-000000000001', 'ai-118-swe.1', 'software-engineer', 'ai', 'AI-118', null, 'claude-opus-5-5', 'high', 420_000],
+  ['019a0000-0000-7000-8000-000000000002', 'capture-475-swe.1', 'software-engineer', 'web-capture', 'CAPTURE-475', null, 'claude-opus-5-5', 'high', 320_000],
+  ['019a0000-0000-7000-8000-000000000003', 'tpm.1', 'tpm', 'ai', 'tpm/ai', null, 'claude-opus-5-5', 'high', 210_000],
+  ['019a0000-0000-7000-8000-000000000004', 'ai-118-staff.1', 'staff-engineer', 'ai', 'AI-118.staff', 'AI-118', 'claude-sonnet-5-6', 'high', 150_000],
+  ['019a0000-0000-7000-8000-000000000005', 'director.1', 'director', 'engineering', 'director', null, 'claude-opus-5-5', 'medium', 180_000],
+  ['019a0000-0000-7000-8000-000000000006', 'devops.1', 'devops-engineer', 'four-keys', 'devops', null, 'gpt-6.3-astra', 'medium', 90_000],
+  ['019a0000-0000-7000-8000-000000000007', 'audit.1', 'auditor', 'ai', 'audit', null, 'claude-haiku-5-5', 'low', 60_000],
+  ['019a0000-0000-7000-8000-000000000008', 'fk-12-swe.1', 'software-engineer', 'four-keys', 'FK-12', null, 'claude-sonnet-5-6', 'high', 110_000],
+].map(([id, name, role, project, key, subject, model, effort, rate]) => ({ id, name, role, project, key, subject, model, effort, rate }));
 
 /** 自動の圧縮の窓のラベル（ai-118-swe.1 だけが渡す。ほかの Claude Code のセッションは既定の 400,000）。 */
 const COMPACT_WINDOW = { '019a0000-0000-7000-8000-000000000001': 200_000 };
@@ -108,7 +112,7 @@ function rows(from, to, sessionId) {
 
 const listed = (s) => ({ id: s.id, name: s.name, labels: labels(s), cli: s.model.startsWith('gpt') ? 'codex' : 'claude' });
 function labels(s) {
-  const out = { 'tpm.role': s.role, 'tpm.project': s.project };
+  const out = { 'tpm.role': s.role, 'tpm.project': `/work/projects/${s.project}`, 'tpm.key': s.key };
   if (s.subject) out['tpm.subject'] = s.subject;
   return out;
 }

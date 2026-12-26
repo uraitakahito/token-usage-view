@@ -76,6 +76,7 @@ session-open = Show only this session
 # The session screen
 session-title = Session { $name }
 session-model = model { $model } · effort { $effort }
+session-place = Team { $project } · role { $role } · subject { $subject }
 cli = CLI { $cli }
 session-unread = Cannot read the session's name and labels ({ $why })
 

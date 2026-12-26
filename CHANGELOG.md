@@ -4,6 +4,14 @@
 
 ## 未公開
 
+## 0.1.1
+
+本物の castlist のラベルの形に合わせた直しです（2026-12-26）。
+
+- **課題の名**: ラベル `tpm.subject` だけでなく、`tpm.key` の親（`CAPTURE-475.staff` → `CAPTURE-475`）と名の決まりからも読みます（セッションの相関図と同じ決まり）。課題をまたぐ役割（tpm・director・auditor・devops-engineer）と人のセッションは課題を持ちません。これまで開発者のセッションの課題が「（無し）」になっていました。課題ごと・セッションの表・セッションの画面の頭がみなこの決まりです。役割も、ラベルが無ければ名から読みます。
+- **班の名**: 班の札と答えの `tally.projects[].name` は、ラベル `tpm.project`（folder の path）の終わりの名（`ai`・`web-capture`）にします。終わりの名が重なる班は path のままです。引数 `project` は、この名か path を受けます。答えの `tally.projects[]` に `path`、セッションの頭に `project`・`role`・`subject` を足しました（[画面が読む API](https://uraitakahito.github.io/token-usage-view/api.html)）。
+- 読む先（castlist）の要る版と、動かし方（設定・image）は変わりません。
+
 ## 0.1.0
 
 初めの版です（2026-12-26）。AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画面です。別の画面のサーバーが `/usage/` に出している使用量の画面を、見た目と中身を作り直して移しました（前の画面との互換は持ちません）。データは castlist の API から読むだけで、データも鍵も token も持ちません。
