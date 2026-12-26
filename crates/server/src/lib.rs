@@ -3,12 +3,14 @@
 //! 今あるのは: 設定（[`config`]）・アクセス制御の層（`guard.rs`）・`/healthz`・画面を配るパス（`/` と、その script・style・wasm・
 //! tab の印。`web.rs`）・画面と一緒に配る物の許しの文（`/licenses/<名>`。`licenses.rs`）・画面が読むパス（`/api/usage`。
 //! `usage.rs`。castlist の使用量の行を読んで、芯の計算で画面の形にして返す。呼ぶ所は `upstream.rs`。引数は `params.rs`）・
-//! 紙面（`/paper`。`paper.rs`。同じ答えから HTML と SVG を組んで返す）。
+//! 紙面（`/paper`。`paper.rs`。同じ答えから HTML と SVG を組んで返す）・観測台の読む道（`/api/observatory`。`observatory.rs`。
+//! 使用量の行と、host の負荷の Prometheus の load を、同じ時間の軸で返す。観測台の画面は `/` と同じ HTML を `/observatory` で配る）。
 //! data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 pub mod config;
 mod errors;
 mod guard;
 mod licenses;
+mod observatory;
 mod paper;
 mod params;
 mod upstream;
@@ -59,6 +61,8 @@ pub struct Config {
     pub licenses_dir: PathBuf,
     /// castlist の API の聞く先（`http://<host>:<port>`。既定は [`config::DEFAULT_CASTLIST_URL`]）。
     pub castlist: String,
+    /// host の負荷の Prometheus の HTTP API の聞く先（`http://<host>:<port>`。無ければ観測台の load を読まない。既定は無い）。
+    pub prometheus: Option<String>,
 }
 
 impl Default for Config {
@@ -67,6 +71,7 @@ impl Default for Config {
             timeout: REQUEST_TIMEOUT,
             licenses_dir: PathBuf::from(DEFAULT_LICENSES_DIR),
             castlist: config::DEFAULT_CASTLIST_URL.to_owned(),
+            prometheus: None,
         }
     }
 }
@@ -76,6 +81,7 @@ impl Config {
     pub fn from_settings(settings: &config::Settings) -> Self {
         Self {
             castlist: settings.castlist.url(),
+            prometheus: settings.prometheus.as_ref().map(config::Upstream::url),
             ..Self::default()
         }
     }
@@ -88,7 +94,10 @@ pub fn app() -> Router {
 
 /// 動かす Router（設定を渡す）。
 pub fn app_with(config: Config) -> Router {
-    let upstreams = Arc::new(Upstreams::new(&config.castlist));
+    let upstreams = Arc::new(Upstreams::new(
+        &config.castlist,
+        config.prometheus.as_deref(),
+    ));
     let licenses_dir = Arc::new(config.licenses_dir);
     let mut router = Router::new()
         .route("/healthz", get(healthz))
@@ -103,8 +112,17 @@ pub fn app_with(config: Config) -> Router {
             get(usage::usage).with_state(upstreams.clone()),
         )
         .route(
+            token_usage_view_core::observatory::API,
+            get(observatory::observatory).with_state(upstreams.clone()),
+        )
+        .route(
             token_usage_view_core::usage::PAPER,
             get(paper::paper).with_state(upstreams),
+        )
+        // 観測台は、夜の計器盤と同じ画面（同じ HTML と wasm）の 2 枚目。画面が path で見方を選ぶ。
+        .route(
+            token_usage_view_core::observatory::PATH,
+            get(|headers: HeaderMap| web::serve(web::INDEX, headers)),
         );
     for (n, asset) in web::ASSETS.iter().enumerate() {
         router = router.route(

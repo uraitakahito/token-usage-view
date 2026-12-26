@@ -1,6 +1,7 @@
 //! 呼ぶ先（castlist）。その定義（Smithy）から作った client で呼ぶ（`crates/castlist-client/`）。
 //!
-//! - 呼ぶのは読む操作だけ: castlist の `ListUsage`（`upstream/castlist.rs`）。
+//! - 呼ぶのは読む操作だけ: castlist の `ListUsage`・`GetSession`（`upstream/castlist.rs`）と、設定が在れば、host の負荷の
+//!   Prometheus の `query_range`（`upstream/prometheus.rs`。観測台の load）。
 //! - HTTP の client は、TLS の無い HTTP/1.1。呼ぶ先は同じ host の中の `http://` だけなので、TLS を話す crate は build しない。
 //!   接続は使い回さない（1 度ごとにつなぐ。古い接続で落ちて送り直す、が起きない）。
 //! - 待つのは 1 度に [`TIMEOUT`]（つなぐ・送る・答えを読み終えるまでの全部）。送り直さない。
@@ -9,6 +10,7 @@
 //! - 聞けなかった時は、どの呼ぶ先か・聞く先・誤りの訳を記録（stdout）に 1 行残す。答えの本文の字は、記録に出さない。
 //!   画面には、決まった訳だけを返す（聞く先の URL と、中の誤りの字は出さない）。
 pub mod castlist;
+pub mod prometheus;
 
 use std::time::Duration;
 
@@ -72,6 +74,8 @@ pub struct Upstream<C> {
 #[derive(Clone, Debug)]
 pub struct Upstreams {
     pub castlist: Upstream<castlist_client::Client>,
+    /// 設定（`TOKEN_USAGE_VIEW_PROMETHEUS_URL`）が無ければ無い。
+    pub prometheus: Option<prometheus::Prometheus>,
 }
 
 /// 生成した crate の client を作る。設定の型は crate ごとに別なので、関数でなく macro にする。
@@ -98,10 +102,11 @@ macro_rules! connect {
 }
 
 impl Upstreams {
-    /// `castlist` は、聞く先（`http://<host>:<port>`）。
-    pub fn new(castlist: &str) -> Self {
+    /// `castlist`・`prometheus` は、聞く先（`http://<host>:<port>`）。
+    pub fn new(castlist: &str, prometheus: Option<&str>) -> Self {
         Self {
             castlist: connect!(castlist_client, "castlist", castlist),
+            prometheus: prometheus.map(prometheus::Prometheus::new),
         }
     }
 }

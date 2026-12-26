@@ -4,6 +4,7 @@
 //! |---|---|---|
 //! | `TOKEN_USAGE_VIEW_LISTEN` | 待ち受ける所 | `127.0.0.1:8822` |
 //! | `TOKEN_USAGE_VIEW_CASTLIST_URL` | castlist の API の聞く先。`http://<host>:<port>` の形 | `http://127.0.0.1:8802` |
+//! | `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 観測台の load を読む Prometheus の HTTP API の聞く先。同じ形 | 無い（load を読まない） |
 //!
 //! ここに無い名は読まない。空の値は、無いのと同じ。
 //! 聞く先は、server だけが読む先（画面は読まず、CSP にも書かない）。
@@ -14,6 +15,9 @@ pub const DEFAULT_LISTEN: &str = "127.0.0.1:8822";
 /// castlist の API の聞く先の既定。
 pub const DEFAULT_CASTLIST_URL: &str = "http://127.0.0.1:8802";
 
+const CASTLIST_URL: &str = "TOKEN_USAGE_VIEW_CASTLIST_URL";
+const PROMETHEUS_URL: &str = "TOKEN_USAGE_VIEW_PROMETHEUS_URL";
+
 /// 読んだ設定。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -21,6 +25,8 @@ pub struct Settings {
     pub listen: String,
     /// castlist の API の聞く先（`TOKEN_USAGE_VIEW_CASTLIST_URL`）。
     pub castlist: Upstream,
+    /// Prometheus の HTTP API の聞く先（`TOKEN_USAGE_VIEW_PROMETHEUS_URL`）。無ければ、観測台の load を読まない。
+    pub prometheus: Option<Upstream>,
 }
 
 /// 呼ぶ先の API の聞く先。
@@ -46,8 +52,7 @@ impl Settings {
     /// 名から値を引く関数で読む（試験は環境変数を使わずに呼ぶ）。空の値は、無いのと同じ。
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let get = |name: &str| get(name).filter(|v| !v.is_empty());
-        let upstream = |name: &str, default: &str| {
-            let url = get(name).unwrap_or_else(|| default.to_owned());
+        let upstream = |name: &str, url: String| {
             let authority = parse_upstream(&url).ok_or_else(|| {
                 format!(
                     "{name} は http://<host>:<port> の形で、host は英数字と . - だけ、port は 1〜65535（{url}）"
@@ -57,7 +62,13 @@ impl Settings {
         };
         Ok(Self {
             listen: get("TOKEN_USAGE_VIEW_LISTEN").unwrap_or_else(|| DEFAULT_LISTEN.to_owned()),
-            castlist: upstream("TOKEN_USAGE_VIEW_CASTLIST_URL", DEFAULT_CASTLIST_URL)?,
+            castlist: upstream(
+                CASTLIST_URL,
+                get(CASTLIST_URL).unwrap_or_else(|| DEFAULT_CASTLIST_URL.to_owned()),
+            )?,
+            prometheus: get(PROMETHEUS_URL)
+                .map(|url| upstream(PROMETHEUS_URL, url))
+                .transpose()?,
         })
     }
 }
@@ -103,6 +114,7 @@ mod tests {
         assert_eq!(settings.listen, "127.0.0.1:8822");
         assert_eq!(settings.castlist.authority, "127.0.0.1:8802");
         assert_eq!(settings.castlist.url(), "http://127.0.0.1:8802");
+        assert_eq!(settings.prometheus, None);
         assert_eq!(DEFAULT_LISTEN, "127.0.0.1:8822");
         assert_eq!(DEFAULT_CASTLIST_URL, "http://127.0.0.1:8802");
     }
@@ -112,13 +124,22 @@ mod tests {
         let settings = read(&[
             ("TOKEN_USAGE_VIEW_LISTEN", "127.0.0.1:18822"),
             ("TOKEN_USAGE_VIEW_CASTLIST_URL", "http://castlist.box:8080"),
+            (
+                "TOKEN_USAGE_VIEW_PROMETHEUS_URL",
+                "http://machine-metrics.box:9090/",
+            ),
         ])
         .unwrap();
         assert_eq!(settings.listen, "127.0.0.1:18822");
         assert_eq!(settings.castlist.authority, "castlist.box:8080");
+        assert_eq!(
+            settings.prometheus.map(|p| p.url()).as_deref(),
+            Some("http://machine-metrics.box:9090")
+        );
         let empty = read(&[
             ("TOKEN_USAGE_VIEW_LISTEN", ""),
             ("TOKEN_USAGE_VIEW_CASTLIST_URL", ""),
+            ("TOKEN_USAGE_VIEW_PROMETHEUS_URL", ""),
         ])
         .unwrap();
         assert_eq!(empty, read(&[]).unwrap());
@@ -133,31 +154,35 @@ mod tests {
 
     #[test]
     fn 聞く先の形が違えば_名と字を添えて断る() {
-        let name = "TOKEN_USAGE_VIEW_CASTLIST_URL";
-        for url in [
-            "127.0.0.1:8802",
-            "https://127.0.0.1:8802",
-            "http://127.0.0.1",
-            "http://127.0.0.1:",
-            "http://:8802",
-            "http://127.0.0.1:0",
-            "http://127.0.0.1:65536",
-            "http://127.0.0.1:+80",
-            "http://127.0.0.1:8802//",
-            "http://127.0.0.1:8802/api",
-            "http://127.0.0.1:8802?x=1",
-            "http://127.0.0.1:8802#x",
-            "http://user@127.0.0.1:8802",
-            "http://[::1]:8802",
-            "http://a b:8802",
+        for name in [
+            "TOKEN_USAGE_VIEW_CASTLIST_URL",
+            "TOKEN_USAGE_VIEW_PROMETHEUS_URL",
         ] {
-            assert_eq!(
-                read(&[(name, url)]).unwrap_err(),
-                format!(
-                    "{name} は http://<host>:<port> の形で、host は英数字と . - だけ、port は 1〜65535（{url}）"
-                ),
-                "{url}"
-            );
+            for url in [
+                "127.0.0.1:8802",
+                "https://127.0.0.1:8802",
+                "http://127.0.0.1",
+                "http://127.0.0.1:",
+                "http://:8802",
+                "http://127.0.0.1:0",
+                "http://127.0.0.1:65536",
+                "http://127.0.0.1:+80",
+                "http://127.0.0.1:8802//",
+                "http://127.0.0.1:8802/api",
+                "http://127.0.0.1:8802?x=1",
+                "http://127.0.0.1:8802#x",
+                "http://user@127.0.0.1:8802",
+                "http://[::1]:8802",
+                "http://a b:8802",
+            ] {
+                assert_eq!(
+                    read(&[(name, url)]).unwrap_err(),
+                    format!(
+                        "{name} は http://<host>:<port> の形で、host は英数字と . - だけ、port は 1〜65535（{url}）"
+                    ),
+                    "{url}"
+                );
+            }
         }
     }
 }

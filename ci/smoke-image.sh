@@ -110,7 +110,7 @@ jq -e '.status == "ok" and .web == "built"' "$tmp/healthz.json" >/dev/null
 # 起きた時の行に、版・待ち受ける所・聞く先が出る（grep -q に pipe でつながない: grep が先に終わると、書く側が SIGPIPE で落ちる）。
 logs=$(mktemp)
 docker logs "$name" >"$logs" 2>&1
-grep -q "token-usage-view .* listen=0.0.0.0:8822 castlist=http://127.0.0.1:8802" "$logs" || ng "起きた時の行が無い"
+grep -q "token-usage-view .* listen=0.0.0.0:8822 castlist=http://127.0.0.1:8802 prometheus=-" "$logs" || ng "起きた時の行が無い"
 grep -q 'signal SIGTERM' "$logs" || ng "SIGTERM を受けた行が無い"
 rm -f "$logs"
 echo "image は動く: ${image}"

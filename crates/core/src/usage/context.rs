@@ -170,6 +170,7 @@ mod tests {
     fn row(model: &str, to_at: &str, peak: i64) -> Row {
         Row {
             session_id: "s".into(),
+            from_at: at(to_at),
             to_at: at(to_at),
             model: model.into(),
             agent: None,

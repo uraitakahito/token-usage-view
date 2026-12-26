@@ -17,3 +17,7 @@ serde = { version = "1", features = ["derive"] }
 form_urlencoded = "1.2"
 # 日付の計算と、RFC 3339 の読み書き。今の時刻は、呼ぶ側が渡す。
 time = { version = "0.3", features = ["formatting", "parsing"] }
+
+[dev-dependencies]
+# 答えの JSON の形を、試験が見る（observatory の時刻は秒・load は組）。
+serde_json = "1"

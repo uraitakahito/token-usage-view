@@ -127,7 +127,11 @@ pub async fn read(upstreams: &Upstreams, uri: &Uri) -> Result<Usage, Refusal> {
 }
 
 /// 期間。`from`・`to` が在れば、それ（期間の名は無い）。無ければ `period`（既定は、計器盤は 24 時間・セッションの画面は 30 日）。
-fn choose(params: &Params, now: i64, session: bool) -> Result<(Window, Option<Period>), Refusal> {
+pub(crate) fn choose(
+    params: &Params,
+    now: i64,
+    session: bool,
+) -> Result<(Window, Option<Period>), Refusal> {
     let (from, to) = (params.time("from")?, params.time("to")?);
     let named = params.one("period");
     match (from, to) {
@@ -157,7 +161,7 @@ fn choose(params: &Params, now: i64, session: bool) -> Result<(Window, Option<Pe
 }
 
 /// castlist の型を、芯の型に写す。
-fn convert(read: &UsageRows) -> (Vec<Row>, Vec<Session>) {
+pub(crate) fn convert(read: &UsageRows) -> (Vec<Row>, Vec<Session>) {
     let rows = read.rows.iter().map(row).collect();
     let sessions = read
         .sessions
@@ -198,6 +202,7 @@ fn row(row: &castlist_client::types::Usage) -> Row {
     Row {
         // 行の在るセッションの id は、castlist を呼ぶ所が確かめてある。
         session_id: row.session_id.clone().unwrap_or_default(),
+        from_at: millis(row.from_at),
         to_at: millis(row.to_at),
         model: row.model.clone(),
         agent: row.agent.clone(),

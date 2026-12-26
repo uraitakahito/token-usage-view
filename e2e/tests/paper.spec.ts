@@ -28,11 +28,11 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
   await expect(page.locator('svg.flow text', { hasText: 'software-engineer' })).toHaveCount(1);
   await expect(page.locator('table')).toHaveCount(4);
 
-  // 上の帯: 夜の計器盤と紙面は、今の引数を引き継ぐ link。観測台は準備中で link でない。
+  // 上の帯: 3 つの見方は、今の引数を引き継ぐ link。
   await expect(page.locator('a[data-view="dashboard"]')).toHaveAttribute('href', `/?${ARGS}`);
   await expect(page.locator('a[data-view="paper"]')).toHaveAttribute('href', `/paper?${ARGS}`);
-  await expect(page.locator('[data-view="observatory"]')).toHaveText('観測台（準備中）');
-  await expect(page.locator('a[data-view="observatory"]')).toHaveCount(0);
+  await expect(page.locator('a[data-view="observatory"]')).toHaveAttribute('href', `/observatory?${ARGS}`);
+  await expect(page.locator('a[data-view="observatory"]')).toHaveText('観測台');
 
   // 印刷の形: 帯と link の並びを隠す。
   await expect(page.locator('nav.views')).toBeVisible();

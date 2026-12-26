@@ -163,6 +163,8 @@ pub struct LongCount {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub session_id: String,
+    /// 区間の初めの時刻（castlist の `fromAt`。観測台のセッションの帯の始まりに使う）。
+    pub from_at: i64,
     /// 区間の終わりの時刻（castlist の `toAt`。期間と刻みは、この時刻で決める）。
     pub to_at: i64,
     pub model: String,
