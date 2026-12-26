@@ -237,6 +237,14 @@ async fn 直に決めた期間で聞く() {
 }
 
 #[tokio::test]
+async fn まだ始まっていない期間は_前の期間を聞かない() {
+    let castlist = live().await;
+    let path = "/api/usage?from=2099-01-01T00:00:00Z&to=2099-01-02T00:00:00Z";
+    let answer: Usage = read(&app_on(&castlist.url()), path).await;
+    assert!(answer.previous.is_none(), "{:?}", answer.previous);
+}
+
+#[tokio::test]
 async fn 引数の誤りは_400_で_castlist_に聞かない() {
     let app = app_on(NOWHERE);
     for (path, why) in [
