@@ -48,7 +48,9 @@ pub async fn usage(
     let before = period::previous(window, now);
     let previous = async {
         match session {
+            // セッションの画面は差を出さない。まだ始まっていない期間（長さ 0）は、比べる物が無いので聞かない。
             Some(_) => None,
+            None if before.length() == 0 => None,
             None => Some(castlist.usage(before, None).await),
         }
     };
