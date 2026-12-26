@@ -3,7 +3,8 @@
 //! ここには、native でも WebAssembly でも build できる物だけを置く（HTTP・時計・file には触れない。今の時刻は、呼ぶ側が渡す）。
 //!
 //! - [`section`]・[`text`]・[`problem`]: 節ごとの成否・画面に出す字（訳の鍵と値）・誤りの答えの本文。
-//! - [`clock`]・[`number`]・[`period`]・[`query`]・[`usage`]: 時刻・数の字・期間・URL の引数・使用量の行を読むのを止めた訳。
+//! - [`usage`]: `GET /api/usage` の答えと、使用量の行をまとめる計算（全体・model ごとの額の移り・役割・課題・セッション・長い入力の割増）。
+//! - [`clock`]・[`number`]・[`period`]・[`query`]: 時刻・数の字・期間（24 時間・7 日・30 日と、前の期間・図の刻み）・URL の引数。
 
 pub mod clock;
 pub mod number;

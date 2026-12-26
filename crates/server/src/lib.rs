@@ -1,17 +1,16 @@
 //! token-usage-view の server: AI のトークンの使用量を見せる画面を配る所。
 //!
 //! 今あるのは: 設定（[`config`]）・アクセス制御の層（`guard.rs`）・`/healthz`・画面を配るパス（`/` と、その script・style・wasm・
-//! tab の印。`web.rs`）・画面と一緒に配る物の許しの文（`/licenses/<名>`。`licenses.rs`）と、castlist を呼ぶ所（`upstream.rs`）。
-//! 画面が読むパス（`/api/…`）は、まだ無い（骨の段。castlist を呼ぶ所と誤りの答えの形は、それを足す段で使う）。
+//! tab の印。`web.rs`）・画面と一緒に配る物の許しの文（`/licenses/<名>`。`licenses.rs`）・画面が読むパス（`/api/usage`。
+//! `usage.rs`。castlist の使用量の行を読んで、芯の計算で画面の形にして返す。呼ぶ所は `upstream.rs`。引数は `params.rs`）。
 //! data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 pub mod config;
-// 画面が読むパスの誤りの答え（`Refusal`）は、そのパスを足すまで使わない。
-#[expect(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
 mod errors;
 mod guard;
 mod licenses;
-#[expect(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
+mod params;
 mod upstream;
+mod usage;
 mod web;
 
 use std::path::PathBuf;
@@ -25,6 +24,8 @@ use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use tower_http::compression::CompressionLayer;
+
+use crate::upstream::Upstreams;
 
 pub use crate::licenses::{DEFAULT_DIR as DEFAULT_LICENSES_DIR, HTML_CSP as LICENSES_HTML_CSP};
 
@@ -80,13 +81,19 @@ pub fn app() -> Router {
 
 /// 動かす Router（設定を渡す）。
 pub fn app_with(config: Config) -> Router {
+    let upstreams = Arc::new(Upstreams::new(&config.castlist));
     let licenses_dir = Arc::new(config.licenses_dir);
-    let mut router =
-        Router::new().route("/healthz", get(healthz)).route(
+    let mut router = Router::new()
+        .route("/healthz", get(healthz))
+        .route(
             licenses::PATH,
             get(move |Path(name): Path<String>| async move {
                 licenses::serve(&licenses_dir, &name).await
             }),
+        )
+        .route(
+            token_usage_view_core::usage::API,
+            get(usage::usage).with_state(upstreams),
         );
     for (n, asset) in web::ASSETS.iter().enumerate() {
         router = router.route(

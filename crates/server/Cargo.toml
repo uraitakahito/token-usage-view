@@ -1,5 +1,5 @@
 # token-usage-view の server。画面を配る所（アクセス制御・/healthz・画面の file・許しの文の /licenses/）と、
-# castlist の API を読んで画面の形にして返す所（/api/…。骨の段では、まだ無い）。
+# castlist の API を読んで画面の形にして返す所（/api/usage）。
 # data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 # binary は token-usage-view-server（src/main.rs）。
 [package]

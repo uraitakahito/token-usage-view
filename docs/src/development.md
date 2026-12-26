@@ -33,11 +33,11 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 
 | 所 | 中身 |
 |---|---|
-| `crates/server/` | server（package `token-usage-view`・binary `token-usage-view-server`）。`src/config.rs` 設定・`src/guard.rs` アクセス制御（時間切れも）・`src/errors.rs` 断る答えの形と字・`src/lib.rs` パス（`/healthz` と、層の重ね方）と設定の既定・`src/upstream.rs` と `src/upstream/` 呼ぶ先（castlist）に聞く所（Host は `127.0.0.1` にして送る。画面が読む道を足す段で使う）・`src/web.rs` 画面を配るパス・`src/licenses.rs` 許しの文のパス（`/licenses/<名>`）・`build.rs` build した画面（無ければ代わりの物）を埋め込む支度 |
+| `crates/server/` | server（package `token-usage-view`・binary `token-usage-view-server`）。`src/config.rs` 設定・`src/guard.rs` アクセス制御（時間切れも）・`src/errors.rs` 断る答えの形と字・`src/lib.rs` パス（`/healthz` と、層の重ね方）と設定の既定・`src/usage.rs` 画面が読む道 `/api/usage`・`src/params.rs` その引数・`src/upstream.rs` と `src/upstream/` 呼ぶ先（castlist の `ListUsage`・`GetSession`）に聞く所（Host は `127.0.0.1` にして送る）・`src/web.rs` 画面を配るパス・`src/licenses.rs` 許しの文のパス（`/licenses/<名>`）・`build.rs` build した画面（無ければ代わりの物）を埋め込む支度 |
 | `crates/server/web-src/` | 画面の入口の HTML・style・起こす script・tab の印（`index.html`・`app.css`・`boot.js`・`favicon.svg`）。inline の script・`<style>` は書かない（CSP が断る。要素の `style` 属性だけは、eframe 0.38 が文字の入力の要素などの位置を書くので許す。egui・eframe の版を上げた時は、ブラウザの試験の「CSP の違反は 0」で、要る許しが増えていないかを見る） |
 | `crates/server/web/` | build した画面（`screen.js`・`screen_bg.wasm`）。`ci/build-web.sh` が置く。**git には入れない** |
-| `crates/app/` | 画面（package `token-usage-view-app`。egui）。`src/lib.rs` 入口・`src/app.rs` 画面の状態と描く所（上の帯の 3 つの見方と、作りかけの字）・`src/theme.rs` 色（暗い地だけ）・`src/i18n.rs` 字の言葉（`locales/ja/main.ftl`・`locales/en/main.ftl` を埋め込む。Fluent）・`src/web.rs` ブラウザの入口（wasm の時だけ。`data-` の欄）。native でも build・test でき（`tests/` は egui_kittest で部品を名で引く）、eframe・wasm-bindgen は wasm の時だけの依存 |
-| `crates/core/` | 芯（package `token-usage-view-core`）。画面の名と版・節ごとの成否・訳の鍵と値・誤りの答えの本文と、数・期間・時刻・URL の引数の字の書き方など。画面を持たず、async でもない。server と画面の両方が使う（wasm でも build する。呼ぶ側の crate には依らない） |
+| `crates/app/` | 画面（package `token-usage-view-app`。egui）。`src/lib.rs` 入口・`src/app.rs` 画面の状態と頼み（読む・URL を替える）・`src/dashboard.rs` 夜の計器盤・`src/chart.rs` 額の移りの図・`src/shapes.rs` 役割の印・`src/parts.rs` 小さい部品・`src/remote.rs` server から読む物・`src/theme.rs` 色（暗い地だけ）・`src/i18n.rs` 字の言葉（`locales/ja/main.ftl`・`locales/en/main.ftl` を埋め込む。Fluent）・`src/web.rs` ブラウザの入口（wasm の時だけ。`/api/…` を読む・履歴・`data-` の欄）。native でも build・test でき（`tests/` は egui_kittest で部品を名で引く）、eframe・wasm-bindgen は wasm の時だけの依存 |
+| `crates/core/` | 芯（package `token-usage-view-core`）。画面の名と版・節ごとの成否・訳の鍵と値・誤りの答えの本文と、数・期間・時刻・URL の引数の字の書き方と、`/api/usage` の答えの型と使用量の行をまとめる計算（`src/usage/`。`summary.rs` 全体・model・役割・課題・セッション、`long.rs` 長い入力の割増）。画面を持たず、async でもない。server と画面の両方が使う（wasm でも build する。呼ぶ側の crate には依らない） |
 | `crates/castlist-client/` | castlist を呼ぶ側の crate（package `castlist_client`）。`model/` の定義から `ci/gen.sh` が作った物で、**手で直さない**。server が使う |
 | `model/` | 呼ぶ先の定義（Smithy）。`castlist/` は、castlist の release の tag の `model/model/` から取った物（`ci/gen.sh` が digest で固める）、`smithy-build.json` は呼ぶ側の crate だけを作る設定、`smithy-lock.json` は生成器とその依存の jar の一覧（`ci/gen.sh --lock` が書く） |
 | `e2e/` | 画面のブラウザの試験（Playwright。下の「ブラウザの試験」）。`stub.mjs` 偽の castlist・`tests/` 試験 |
@@ -48,8 +48,8 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 
 `e2e/` は、画面を本物のブラウザ（Playwright の Chromium）で開く試験です。偽の castlist（`e2e/stub.mjs`）と、同じ commit の `token-usage-view-server` を、それぞれ `127.0.0.1:0` で起こし、起きた行の `listen=` から port を読んで向けます（`e2e/playwright.config.ts`）。Node の版は `e2e/.node-version`、依存は `e2e/pnpm-lock.yaml` のとおりで、公開から 2 日たっていない版は入れません（`e2e/pnpm-workspace.yaml`）。
 
-- 見る物: 開くと console の誤りと CSP の違反が無く、画面が起き（`data-state` が `ready`）、題が `token-usage-view`・ブラウザの言葉が `data-lang` に出る・`/healthz` の `web` が `built`。画面は canvas 1 枚なので、`document.body` の `data-` の欄を読みます。
-- `stub.mjs` は、castlist の `ListUsage` に、定義の形の空の答えを返します（`/healthz` にも答える）。見方を足す段で、作り物の行と、その画面の試験を足します。
+- 見る物: 開くと console の誤りと CSP の違反が無く、画面が起き（`data-state` が `ready`）、題が `token-usage-view`・ブラウザの言葉が `data-lang` に出る・`/healthz` の `web` が `built`。夜の計器盤（`/`・`/?period=7d&project=ai`）とセッションの画面（`/?session=<id>`）は、画面が読んだ `/api/usage` の答えと、`data-view`（`dashboard`・`session`）・`data-usage`（`loading`・`ready`・`failed`）を見ます。知らない引数は 400 で、`data-usage` が `failed`。画面は canvas 1 枚なので、`document.body` の `data-` の欄を読みます。
+- `stub.mjs` は、castlist の `ListUsage`（作り物のセッション 8 つの行。窓が 3 日までなら 1 時間ごと、より長ければ 6 時間ごと。`maxResults` ごとにページを分ける・`sessionId` で絞る）と `GetSession`（無い id は 404 `NotFound`）に、定義の形で答えます（`/healthz` にも答える）。行の時刻は問いの窓から作り、額は時刻から決まるので、前の期間との差も出ます。
 - 公開の文書・README・PR に載せる写しは、e2e の作り物の相手（`e2e/stub.mjs`）から撮る。本物の相手の repo の名を写さない。
 - 起こす server は、既定では `cargo build` してから `target/debug/token-usage-view-server` を使います。`TOKEN_USAGE_VIEW_E2E_SERVER` で binary を、`TOKEN_USAGE_VIEW_E2E_CHANNEL` で入っているブラウザ（`chrome` など）を指せます。Chromium は `pnpm exec playwright install --only-shell chromium` で入れます。
 

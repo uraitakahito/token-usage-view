@@ -16,6 +16,25 @@ pub const MUTE: Color32 = Color32::from_rgb(138, 148, 166);
 /// 押せる字。青は、押すと何かが起きる物だけに使う。
 pub const ACCENT: Color32 = Color32::from_rgb(86, 168, 255);
 
+/// 聞けなかった訳・増えた額。
+pub const BAD: Color32 = Color32::from_rgb(242, 140, 134);
+/// 減った額。
+pub const GOOD: Color32 = Color32::from_rgb(110, 207, 160);
+/// 盤の中の節の地（上の帯より暗く、地より明るい）。
+pub const BOX: Color32 = Color32::from_rgb(17, 20, 27);
+
+/// 図の塗りの明暗（明るい順）。model は、この明暗と斜線の有無の組で分ける（色に頼らない）。
+pub const SHADES: [Color32; 3] = [
+    Color32::from_rgb(196, 202, 212),
+    Color32::from_rgb(132, 140, 154),
+    Color32::from_rgb(100, 108, 124),
+];
+
+/// トークンの内訳の帯（入力・cache の読み・cache の書き。出力は斜線）。
+pub const INPUT: Color32 = Color32::from_rgb(236, 240, 246);
+pub const CACHE_READ: Color32 = Color32::from_rgb(128, 136, 150);
+pub const CACHE_WRITE: Color32 = Color32::from_rgb(78, 86, 102);
+
 /// 見た目を決める（起こす時に 1 度）。
 pub fn apply(ctx: &Context) {
     ctx.set_theme(Theme::Dark);
@@ -64,11 +83,24 @@ mod tests {
     #[test]
     fn 字の色は_どの地の上でも読める() {
         // WCAG AA の、ふつうの大きさの字の線。
-        for ground in [BG, PANEL, CARD] {
-            for (name, ink) in [("fg", FG), ("mute", MUTE), ("accent", ACCENT)] {
+        for ground in [BG, PANEL, CARD, BOX] {
+            for (name, ink) in [
+                ("fg", FG),
+                ("mute", MUTE),
+                ("accent", ACCENT),
+                ("bad", BAD),
+                ("good", GOOD),
+            ] {
                 let ratio = contrast(ink, ground);
                 assert!(ratio >= 4.5, "{name} と {ground:?}: {ratio:.2}");
             }
+        }
+        // 図の塗りは、字でない物の線（3:1）を、節の地の上で越える。明暗は隣どうしで見分けられる。
+        for ink in SHADES.into_iter().chain([INPUT, CACHE_READ]) {
+            assert!(contrast(ink, BOX) >= 3.0, "{ink:?}");
+        }
+        for pair in SHADES.windows(2) {
+            assert!(contrast(pair[0], pair[1]) >= 1.5, "{pair:?}");
         }
     }
 }

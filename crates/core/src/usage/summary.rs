@@ -1,0 +1,609 @@
+//! 使用量の行を、全体・model ごとの額の移り・役割ごと・課題ごと・セッションごとにまとめる計算（[`tally`]）。
+//!
+//! - 期間（`from <= toAt < to`）の外の行は数えない（castlist も同じ窓で返すが、ここでも見る）。
+//! - 班（ラベル `tpm.project`）で絞る時は、絞る前の行から班の候補を作る（絞っても候補が減らないように）。
+//! - 役割は `tpm.role`、課題は `tpm.subject`。ラベルの無いセッションは「無し」に入れる。
+//! - main の API リクエストも subagent のリクエストも、同じセッションの物として足す。
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use serde::{Deserialize, Serialize};
+
+use super::long::{self, Long};
+use super::{Costs, PROJECT, ROLE, Row, SUBJECT, Session, Tokens};
+use crate::clock::OFFSET;
+use crate::period::{HOUR, Window};
+
+/// 額の移りの図に、名を出して重ねる model の数（ほかは「ほか」に束ねる）。
+pub const MODEL_LAYERS: usize = 5;
+
+/// 全体。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Total {
+    /// 行のあるセッションの数。
+    pub sessions: usize,
+    pub requests: i64,
+    pub cost: i64,
+    pub tokens: Tokens,
+}
+
+/// 班の候補 1 つ。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    pub name: String,
+    /// 期間に行のあるセッションの数。
+    pub sessions: usize,
+}
+
+/// 図に重ねる model 1 つ。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelCost {
+    /// model の名。「ほか」（[`MODEL_LAYERS`] より後の model の束ね）なら無い。
+    pub name: Option<String>,
+    pub cost: i64,
+}
+
+/// 図の刻み 1 つ（`from <= toAt < to`）。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Span {
+    pub from: i64,
+    pub to: i64,
+    /// model ごとの額（[`Tally::models`] の順）。
+    pub costs: Vec<i64>,
+}
+
+/// 役割か課題ごと。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    /// ラベルの値。無ければ無い。
+    pub name: Option<String>,
+    pub sessions: usize,
+    pub requests: i64,
+    pub cost: i64,
+    pub tokens: Tokens,
+}
+
+/// セッション 1 つ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Line {
+    pub id: String,
+    /// 名（castlist が行と一緒に返さなければ無い）。
+    pub name: Option<String>,
+    pub role: Option<String>,
+    pub subject: Option<String>,
+    /// 額のいちばん大きい model。
+    pub model: Option<String>,
+    /// いちばん後の行（`toAt` の順）の effort。どの行にも無ければ無い。
+    pub effort: Option<String>,
+    pub requests: i64,
+    pub tokens: Tokens,
+    pub costs: Costs,
+}
+
+/// まとめた物。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tally {
+    /// 班の候補（セッションの多い順、同じなら名の順。絞る前の行から）。
+    pub projects: Vec<Choice>,
+    pub total: Total,
+    /// 期間の額の内訳。
+    pub costs: Costs,
+    /// 図に重ねる model（額の大きい順。[`MODEL_LAYERS`] より多ければ、終わりに「ほか」）。
+    pub models: Vec<ModelCost>,
+    /// 図の刻み（時の順。行の無い刻みも 0 で入れる）。
+    pub spans: Vec<Span>,
+    /// 役割ごと・課題ごと（額の大きい順、同じなら名の順。「無し」は後ろ）。
+    pub roles: Vec<Group>,
+    pub subjects: Vec<Group>,
+    /// セッションごと（額の大きい順、同じなら名の順。名の無い物は後ろ）。
+    pub sessions: Vec<Line>,
+    pub long: Long,
+}
+
+/// セッションのラベル `key` の値。
+fn label<'a>(of: &HashMap<&str, &'a Session>, id: &str, key: &str) -> Option<&'a str> {
+    of.get(id)?.labels.get(key).map(String::as_str)
+}
+
+/// 期間の内で、班 `project` のセッションの行（班が無ければ、期間の内の行みな）。
+pub fn pick<'a>(
+    window: Window,
+    rows: &'a [Row],
+    sessions: &[Session],
+    project: Option<&str>,
+) -> Vec<&'a Row> {
+    let of: HashMap<&str, &Session> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
+    rows.iter()
+        .filter(|row| window.contains(row.to_at))
+        .filter(|row| {
+            project.is_none_or(|project| label(&of, &row.session_id, PROJECT) == Some(project))
+        })
+        .collect()
+}
+
+/// 期間の内で、班 `project` の全体だけ（前の期間の差に使う）。
+pub fn total(window: Window, rows: &[Row], sessions: &[Session], project: Option<&str>) -> Total {
+    sum(&pick(window, rows, sessions, project))
+}
+
+fn sum(rows: &[&Row]) -> Total {
+    let mut total = Total::default();
+    let mut ids = BTreeSet::new();
+    for row in rows {
+        ids.insert(row.session_id.as_str());
+        total.requests = total.requests.saturating_add(row.api_request_count);
+        total.cost = total.cost.saturating_add(row.cost);
+        total.tokens.add(row.tokens);
+    }
+    total.sessions = ids.len();
+    total
+}
+
+/// 行とセッションから、全部をまとめる。`step` は図の刻みの長さ（[`crate::period::step`]）。
+pub fn tally(
+    window: Window,
+    step: i64,
+    rows: &[Row],
+    sessions: &[Session],
+    project: Option<&str>,
+) -> Tally {
+    let of: HashMap<&str, &Session> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
+    let projects = projects(window, rows, &of);
+    let picked = pick(window, rows, sessions, project);
+    let mut costs = Costs::default();
+    for row in &picked {
+        costs.add(row);
+    }
+    let models = models(&picked);
+    let spans = spans(window, step, &picked, &models);
+    let group = |key: &str| groups(&picked, |row| label(&of, &row.session_id, key));
+    Tally {
+        projects,
+        total: sum(&picked),
+        costs,
+        models,
+        spans,
+        roles: group(ROLE),
+        subjects: group(SUBJECT),
+        sessions: lines(&picked, &of),
+        long: long::summarize(&picked),
+    }
+}
+
+/// 班の候補（期間の内の行のあるセッションの、ラベル `tpm.project` の値）。
+fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session>) -> Vec<Choice> {
+    let mut seen: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for row in rows.iter().filter(|row| window.contains(row.to_at)) {
+        if let Some(project) = label(of, &row.session_id, PROJECT) {
+            seen.entry(project).or_default().insert(&row.session_id);
+        }
+    }
+    let mut out: Vec<Choice> = seen
+        .into_iter()
+        .map(|(name, ids)| Choice {
+            name: name.to_owned(),
+            sessions: ids.len(),
+        })
+        .collect();
+    // 安定な並べ替えなので、同じ数の間は名の順のまま。
+    out.sort_by_key(|choice| std::cmp::Reverse(choice.sessions));
+    out
+}
+
+/// 額の大きい順。同じ額なら名の順で、名の無い物を後ろに。
+fn by_cost<T>(items: &mut [T], cost: impl Fn(&T) -> i64, name: impl Fn(&T) -> Option<&str>) {
+    items.sort_by(|a, b| {
+        cost(b)
+            .cmp(&cost(a))
+            .then_with(|| (name(a).is_none(), name(a)).cmp(&(name(b).is_none(), name(b))))
+    });
+}
+
+/// 図に重ねる model。
+fn models(rows: &[&Row]) -> Vec<ModelCost> {
+    let mut costs: BTreeMap<&str, i64> = BTreeMap::new();
+    for row in rows {
+        let cost = costs.entry(row.model.as_str()).or_default();
+        *cost = cost.saturating_add(row.cost);
+    }
+    let mut models: Vec<ModelCost> = costs
+        .into_iter()
+        .map(|(name, cost)| ModelCost {
+            name: Some(name.to_owned()),
+            cost,
+        })
+        .collect();
+    by_cost(&mut models, |m| m.cost, |m| m.name.as_deref());
+    if models.len() > MODEL_LAYERS {
+        let rest = models.split_off(MODEL_LAYERS);
+        let cost = rest.iter().fold(0i64, |sum, m| sum.saturating_add(m.cost));
+        models.push(ModelCost { name: None, cost });
+    }
+    models
+}
+
+/// 期間を刻みに分け、model ごとの額を足す。刻みは日本の時刻の境（1 日の刻みなら日本の日の 0 時）に揃え、初めと終わりの刻みは
+/// 期間で切る。
+fn spans(window: Window, step: i64, rows: &[&Row], models: &[ModelCost]) -> Vec<Span> {
+    let step = step.max(HOUR);
+    let place: HashMap<&str, usize> = models
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| Some((m.name.as_deref()?, i)))
+        .collect();
+    // 「ほか」は終わりの列。
+    let rest = models.len().saturating_sub(1);
+    let shift = i64::from(OFFSET.whole_seconds()) * 1000;
+    let mut spans = Vec::new();
+    let mut from = window.from;
+    while from < window.to {
+        let next = from + step - (from + shift).rem_euclid(step);
+        spans.push(Span {
+            from,
+            to: next.min(window.to),
+            costs: vec![0; models.len()],
+        });
+        from = next.min(window.to);
+    }
+    for row in rows {
+        // 刻みは時の順に並ぶので、終わりが行の時刻より後の初めの刻み。
+        let at = spans.partition_point(|span| span.to <= row.to_at);
+        let Some(span) = spans.get_mut(at) else {
+            continue;
+        };
+        let column = place.get(row.model.as_str()).copied().unwrap_or(rest);
+        if let Some(cost) = span.costs.get_mut(column) {
+            *cost = cost.saturating_add(row.cost);
+        }
+    }
+    spans
+}
+
+/// ラベルの値ごと。
+fn groups<'a>(rows: &[&'a Row], name: impl Fn(&'a Row) -> Option<&'a str>) -> Vec<Group> {
+    let mut sums: BTreeMap<Option<&str>, (BTreeSet<&str>, Group)> = BTreeMap::new();
+    for row in rows {
+        let (ids, group) = sums.entry(name(row)).or_default();
+        ids.insert(&row.session_id);
+        group.requests = group.requests.saturating_add(row.api_request_count);
+        group.cost = group.cost.saturating_add(row.cost);
+        group.tokens.add(row.tokens);
+    }
+    let mut out: Vec<Group> = sums
+        .into_iter()
+        .map(|(name, (ids, group))| Group {
+            name: name.map(str::to_owned),
+            sessions: ids.len(),
+            ..group
+        })
+        .collect();
+    by_cost(&mut out, |g| g.cost, |g| g.name.as_deref());
+    out
+}
+
+/// セッションごとに足していく物。
+#[derive(Default)]
+struct LineSum<'a> {
+    requests: i64,
+    tokens: Tokens,
+    costs: Costs,
+    models: BTreeMap<&'a str, i64>,
+    /// いちばん後の、effort の在る行の時刻と effort。
+    effort: Option<(i64, &'a str)>,
+}
+
+fn lines(rows: &[&Row], of: &HashMap<&str, &Session>) -> Vec<Line> {
+    let mut sums: BTreeMap<&str, LineSum> = BTreeMap::new();
+    for row in rows {
+        let sum = sums.entry(row.session_id.as_str()).or_default();
+        sum.requests = sum.requests.saturating_add(row.api_request_count);
+        sum.tokens.add(row.tokens);
+        sum.costs.add(row);
+        let cost = sum.models.entry(row.model.as_str()).or_default();
+        *cost = cost.saturating_add(row.cost);
+        if let Some(effort) = row.effort.as_deref()
+            && sum.effort.is_none_or(|(at, _)| at <= row.to_at)
+        {
+            sum.effort = Some((row.to_at, effort));
+        }
+    }
+    let mut out: Vec<Line> = sums
+        .into_iter()
+        .map(|(id, sum)| {
+            // 額のいちばん大きい model（同じなら名の順の初め）。
+            let model = sum
+                .models
+                .iter()
+                .fold(None, |best: Option<(&str, i64)>, (name, cost)| match best {
+                    Some((_, top)) if top >= *cost => best,
+                    _ => Some((name, *cost)),
+                })
+                .map(|(name, _)| name.to_owned());
+            Line {
+                id: id.to_owned(),
+                name: of.get(id).map(|s| s.name.clone()),
+                role: label(of, id, ROLE).map(str::to_owned),
+                subject: label(of, id, SUBJECT).map(str::to_owned),
+                model,
+                effort: sum.effort.map(|(_, effort)| effort.to_owned()),
+                requests: sum.requests,
+                tokens: sum.tokens,
+                costs: sum.costs,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.costs
+            .cost
+            .cmp(&a.costs.cost)
+            .then_with(|| (a.name.is_none(), &a.name).cmp(&(b.name.is_none(), &b.name)))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clock::parse;
+    use crate::period::{DAY, Period, previous, step, window};
+    use crate::usage::Parts;
+
+    fn at(text: &str) -> i64 {
+        parse(text).unwrap()
+    }
+
+    fn row(session: &str, to_at: &str, model: &str, cost: i64) -> Row {
+        Row {
+            session_id: session.to_owned(),
+            to_at: at(to_at),
+            model: model.to_owned(),
+            agent: None,
+            effort: None,
+            api_request_count: 2,
+            tokens: Tokens {
+                input: 10,
+                cache_read: 70,
+                cache_write_5m: 5,
+                cache_write_1h: 15,
+                output: 20,
+            },
+            cost,
+            parts: None,
+            peak_total_input_tokens: 0,
+            buckets: Vec::new(),
+            long: None,
+            long_threshold: None,
+        }
+    }
+
+    fn session(id: &str, labels: &[(&str, &str)]) -> Session {
+        Session {
+            id: id.to_owned(),
+            name: format!("{id}.name"),
+            labels: labels
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+        }
+    }
+
+    fn sessions() -> Vec<Session> {
+        vec![
+            session(
+                "a",
+                &[
+                    (PROJECT, "ai"),
+                    (ROLE, "software-engineer"),
+                    (SUBJECT, "AI-1"),
+                ],
+            ),
+            session("b", &[(PROJECT, "ai"), (ROLE, "tpm")]),
+            session("c", &[(PROJECT, "web"), (ROLE, "software-engineer")]),
+        ]
+    }
+
+    /// 2026-12-26 10:00 UTC までの 24 時間。
+    fn day() -> Window {
+        window(Period::Day, at("2026-12-26T10:00:00Z"))
+    }
+
+    #[test]
+    fn 全体は_トークンの内訳と_セッションとリクエストの数を足す() {
+        let rows = [
+            row("a", "2026-12-26T09:00:00Z", "claude-opus-5-5", 3_000_000),
+            row("a", "2026-12-26T09:30:00Z", "claude-opus-5-5", 1_000_000),
+            row("b", "2026-12-26T08:00:00Z", "claude-sonnet-5-6", 500_000),
+        ];
+        let t = tally(day(), HOUR, &rows, &sessions(), None);
+        assert_eq!(
+            (t.total.sessions, t.total.requests, t.total.cost),
+            (2, 6, 4_500_000)
+        );
+        assert_eq!(t.total.tokens.input, 30);
+        assert_eq!(t.total.tokens.cache_write(), 60);
+        assert_eq!(t.total.tokens.total(), 360);
+        // 入力の側（10 + 70 + 20）のうち、cache の読みは 70。
+        assert_eq!(t.total.tokens.cache_read_share(), Some(0.7));
+        assert_eq!(Tokens::default().cache_read_share(), None);
+    }
+
+    #[test]
+    fn 期間の境は_初めを含み_終わりを含まない() {
+        let w = day();
+        let rows = [
+            row("a", "2026-12-25T10:00:00Z", "m", 1),
+            row("a", "2026-12-25T09:59:59.999Z", "m", 10),
+            row("a", "2026-12-26T09:59:59.999Z", "m", 100),
+            row("a", "2026-12-26T10:00:00Z", "m", 1000),
+        ];
+        let t = tally(w, HOUR, &rows, &sessions(), None);
+        assert_eq!(t.total.cost, 101);
+        // 初めの刻みと終わりの刻みに 1 つずつ。
+        assert_eq!(t.spans.len(), 24);
+        assert_eq!((t.spans[0].costs[0], t.spans[23].costs[0]), (1, 100));
+        assert_eq!(t.spans[0].from, w.from);
+        assert_eq!(t.spans[23].to, w.to);
+    }
+
+    #[test]
+    fn 前の期間の全体は_すぐ前の同じ長さで_班で絞る() {
+        let w = day();
+        let rows = [
+            row("a", "2026-12-26T09:00:00Z", "m", 300),
+            row("a", "2026-12-25T09:00:00Z", "m", 100),
+            row("c", "2026-12-25T08:00:00Z", "m", 50),
+            row("b", "2026-12-24T09:00:00Z", "m", 7),
+        ];
+        let before = previous(w);
+        assert_eq!(total(before, &rows, &sessions(), None).cost, 150);
+        let ai = total(before, &rows, &sessions(), Some("ai"));
+        assert_eq!((ai.cost, ai.sessions), (100, 1));
+    }
+
+    #[test]
+    fn 班で絞っても_候補は絞る前の行から作る() {
+        let rows = [
+            row("a", "2026-12-26T09:00:00Z", "m", 3),
+            row("b", "2026-12-26T09:00:00Z", "m", 2),
+            row("c", "2026-12-26T09:00:00Z", "m", 1),
+            // 班の無いセッション。
+            row("z", "2026-12-26T09:00:00Z", "m", 9),
+        ];
+        let t = tally(day(), HOUR, &rows, &sessions(), Some("web"));
+        assert_eq!(t.total.cost, 1);
+        assert_eq!(
+            t.projects,
+            [
+                Choice {
+                    name: "ai".into(),
+                    sessions: 2
+                },
+                Choice {
+                    name: "web".into(),
+                    sessions: 1
+                },
+            ]
+        );
+        let all = tally(day(), HOUR, &rows, &sessions(), None);
+        assert_eq!(all.total.cost, 15);
+    }
+
+    #[test]
+    fn 額の内訳は_欄の在る行を足し_無い行の額は分けずに持つ() {
+        let mut split = row("a", "2026-12-26T09:00:00Z", "m", 1_000);
+        split.parts = Some(Parts {
+            input: 100,
+            output: 400,
+            cache_read: 300,
+            cache_write_5m: 50,
+            cache_write_1h: 150,
+        });
+        let plain = row("a", "2026-12-26T09:10:00Z", "m", 2_000);
+        let t = tally(day(), HOUR, &[split, plain], &sessions(), None);
+        let costs = t.sessions[0].costs;
+        assert_eq!(costs.cost, 3_000);
+        assert_eq!((costs.parts.output, costs.parts.cache_write_1h), (400, 150));
+        assert_eq!(costs.unsplit, 2_000);
+        assert_eq!(t.costs, costs);
+    }
+
+    #[test]
+    fn 役割ごと_課題ごと_セッションごと() {
+        let mut late = row("a", "2026-12-26T09:30:00Z", "claude-opus-5-5", 50);
+        late.effort = Some("high".into());
+        let mut early = row("a", "2026-12-26T08:00:00Z", "claude-sonnet-5-6", 400);
+        early.effort = Some("low".into());
+        let rows = [
+            late,
+            early,
+            row("b", "2026-12-26T09:00:00Z", "claude-opus-5-5", 200),
+            row("c", "2026-12-26T09:00:00Z", "claude-opus-5-5", 100),
+            row("z", "2026-12-26T09:00:00Z", "claude-opus-5-5", 100),
+        ];
+        let t = tally(day(), HOUR, &rows, &sessions(), None);
+        let roles: Vec<_> = t
+            .roles
+            .iter()
+            .map(|g| (g.name.as_deref(), g.sessions, g.cost))
+            .collect();
+        assert_eq!(
+            roles,
+            [
+                (Some("software-engineer"), 2, 550),
+                (Some("tpm"), 1, 200),
+                (None, 1, 100)
+            ]
+        );
+        let subjects: Vec<_> = t
+            .subjects
+            .iter()
+            .map(|g| (g.name.as_deref(), g.cost))
+            .collect();
+        assert_eq!(subjects, [(Some("AI-1"), 450), (None, 400)]);
+        let a = &t.sessions[0];
+        assert_eq!(
+            (
+                a.id.as_str(),
+                a.name.as_deref(),
+                a.model.as_deref(),
+                a.effort.as_deref()
+            ),
+            ("a", Some("a.name"), Some("claude-sonnet-5-6"), Some("high"))
+        );
+        assert_eq!(
+            (a.role.as_deref(), a.subject.as_deref()),
+            (Some("software-engineer"), Some("AI-1"))
+        );
+        // 行と一緒に名の来なかったセッション。
+        assert_eq!(t.sessions.last().unwrap().name, None);
+    }
+
+    #[test]
+    fn model_は額の大きい順に_5_つまで出し_ほかは束ねる() {
+        let rows: Vec<Row> = (1..=7)
+            .map(|n| row("a", "2026-12-26T09:00:00Z", &format!("m{n}"), n))
+            .collect();
+        let t = tally(day(), HOUR, &rows, &sessions(), None);
+        let names: Vec<_> = t.models.iter().map(|m| m.name.as_deref()).collect();
+        assert_eq!(
+            names,
+            [
+                Some("m7"),
+                Some("m6"),
+                Some("m5"),
+                Some("m4"),
+                Some("m3"),
+                None
+            ]
+        );
+        assert_eq!(t.models[5].cost, 3);
+        assert_eq!(t.spans[23].costs, [7, 6, 5, 4, 3, 3]);
+    }
+
+    #[test]
+    fn 日の刻みは日本の日の境に揃える() {
+        let w = window(Period::Week, at("2026-12-26T10:00:00Z"));
+        assert_eq!(step(w), DAY);
+        let rows = [
+            row("a", "2026-12-25T14:59:00Z", "m", 1),
+            row("a", "2026-12-25T15:00:00Z", "m", 2),
+        ];
+        let t = tally(w, DAY, &rows, &sessions(), None);
+        // 7 日の窓は、日本の 0 時（UTC の 15 時）をまたぐので 8 つの刻み。
+        assert_eq!(t.spans.len(), 8);
+        assert!(t.spans[1..].iter().all(|s| (s.from + 9 * HOUR) % DAY == 0));
+        let i = t
+            .spans
+            .iter()
+            .position(|s| s.from == at("2026-12-25T15:00:00Z"))
+            .unwrap();
+        assert_eq!((t.spans[i - 1].costs[0], t.spans[i].costs[0]), (1, 2));
+    }
+}

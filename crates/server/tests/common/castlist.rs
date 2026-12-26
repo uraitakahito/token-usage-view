@@ -1,4 +1,4 @@
-//! 偽の castlist の、使用量の行（ListUsage）。作り物の data。
+//! 偽の castlist の、使用量の行（ListUsage）とセッション（GetSession）。作り物の data。
 use axum::http::{HeaderName, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
@@ -7,8 +7,9 @@ use token_usage_view_core::query::parse;
 use super::Fake;
 
 pub const SE1: &str = "019a0000-0000-7000-8000-000000000003";
+pub const SE2: &str = "019a0000-0000-7000-8000-000000000004";
 
-/// 使用量の行。`counts` は、リクエストの数・額・最大の total input tokens。
+/// 使用量の行。`counts` は、リクエストの数・額・最大の total input tokens。額の内訳の欄は無い。
 pub fn row(session: &str, at: &str, (requests, cost, peak): (i64, i64, i64)) -> Value {
     json!({
         "id": "u-1", "sessionId": session, "model": "claude-opus-5-5", "speed": "standard", "serviceTier": "standard",
@@ -19,9 +20,28 @@ pub fn row(session: &str, at: &str, (requests, cost, peak): (i64, i64, i64)) -> 
     })
 }
 
-/// 行に出てきたセッション。
+/// 額の内訳の欄（5 つ）と effort の付いた行。額は内訳の和（100 + 200 + 300 + 0 + 400 の `times` 倍）。
+pub fn split_row(session: &str, at: &str, times: i64) -> Value {
+    let mut row = row(session, at, (1, 1_000 * times, 50_000));
+    for (name, cost) in [
+        ("inputCostMicroUsd", 100),
+        ("outputCostMicroUsd", 200),
+        ("cacheReadCostMicroUsd", 300),
+        ("cacheWrite5mCostMicroUsd", 0),
+        ("cacheWrite1hCostMicroUsd", 400),
+    ] {
+        row[name] = json!(cost * times);
+    }
+    row["effort"] = json!("high");
+    row
+}
+
+/// 行に出てきたセッション（SE1 は班 ai の software-engineer、SE2 は班 web の tpm）。
 pub fn sessions() -> Vec<Value> {
-    vec![json!({"id": SE1, "name": "se.1", "labels": {"tpm.role": "software-engineer"}})]
+    vec![
+        json!({"id": SE1, "name": "se.1", "labels": {"tpm.role": "software-engineer", "tpm.project": "ai", "tpm.subject": "AI-118"}}),
+        json!({"id": SE2, "name": "tpm.1", "labels": {"tpm.role": "tpm", "tpm.project": "web"}}),
+    ]
 }
 
 /// ListUsage の答えの 1 ページ。`next` が在れば、次のページの印を付ける。
@@ -31,6 +51,21 @@ pub fn page(rows: Vec<Value>, sessions: Vec<Value>, next: Option<&str>) -> Value
         page["nextToken"] = json!(next);
     }
     page
+}
+
+/// GetSession の答え（要る欄だけ）。
+pub fn session(id: &str) -> Value {
+    let at = "2026-11-24T00:00:00Z";
+    json!({
+        "id": id, "name": "se.1", "kind": "ai", "issuer": "tpm", "sentAt": at, "receivedAt": at, "clockSkew": false,
+        "labels": {"tpm.subject": "AI-118", "tpm.role": "software-engineer"},
+        "bindings": [], "currentBindings": [], "events": [], "settings": [],
+        "currentSettings": {"sessionId": id, "model": "claude-opus-5-5", "effort": "high", "source": "requested",
+            "sentAt": at, "receivedAt": at, "clockSkew": false},
+        "linksIn": [], "linksOut": [],
+        "state": {"presence": "open", "present": true, "inferred": false},
+        "asOf": at, "cli": "claude",
+    })
 }
 
 /// 呼ぶ先の誤りの答え。

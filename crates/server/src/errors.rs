@@ -84,6 +84,17 @@ pub struct Refusal {
     pub why: Why,
 }
 
+impl Refusal {
+    /// server の中の誤り（500）。
+    pub fn internal() -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            kind: "InternalError",
+            why: token_usage_view_core::text::Text::new("internal-error"),
+        }
+    }
+}
+
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let body = serde_json::to_string(&Problem::new(self.why)).unwrap_or_default();
