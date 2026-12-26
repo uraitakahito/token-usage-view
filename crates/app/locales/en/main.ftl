@@ -1,5 +1,5 @@
 # The screen's text in English. The Japanese text is in ../ja/main.ftl under the same keys (tests/locales.rs checks that
-# both files have the same keys and variables). The screen fills in the arguments ({ $name }). Keys starting with
+# both files have the same keys and variables). The screen fills in the arguments ({ $name }). The server also reads this file for the paper (/paper). Keys starting with
 # upstream-, params-, period- and the keys session-unknown and internal-error are written by the server in its answers.
 
 # The header
@@ -107,6 +107,20 @@ long-terms-haiku = Over 100,000 tokens, every field costs 5×
 long-terms-astra = Over 272,000 tokens, input and cache cost 2× and output 1.5×
 long-banded = Older rows are counted from the recorded buckets (25,000 tokens each), so the numbers are close values
 long-unknown = Models with an unknown premium: { $models }
+
+# The paper (/paper; text the server puts in its HTML)
+paper-summary = { $tokens } tokens · { $sessions } sessions · { $requests } requests
+paper-breakdown = Token breakdown
+paper-share = { $value } ({ $share })
+paper-flow-title = Cost flow: model → role → subject
+paper-models-title = By model
+paper-sessions-title = By session
+paper-col-role = Role
+paper-col-model = Model
+paper-col-sessions = Sessions
+paper-col-requests = Requests
+paper-col-share = Share
+paper-failed = Cannot draw the paper
 
 # Separator for lists
 list-separator = { ", " }

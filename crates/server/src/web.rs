@@ -1,6 +1,7 @@
-//! 画面を配るパス: `/`（HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`。
+//! 画面を配るパス: `/`（HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`と、紙面（`/paper`）の
+//! style の `/paper.css`。
 //!
-//! 配る file は、binary に埋め込む。HTML・CSS・起こす script・tab の印は `web-src/` の物。`screen.js` と `screen_bg.wasm` は、
+//! 配る file は、binary に埋め込む。HTML・CSS（紙面の物も）・起こす script・tab の印は `web-src/` の物。`screen.js` と `screen_bg.wasm` は、
 //! 画面の crate を build した物（`ci/build-web.sh` が `web/` に置く）で、無ければ `build.rs` が代わりの物を用意する（[`KIND`]）。
 //! どれも `Cache-Control: no-cache` と、中身の写し（SHA-256 の頭）の `ETag` を付け、`If-None-Match` が合えば 304 で返す
 //! （ブラウザは毎回確かめ、変わっていなければ本文を取り直さない）。
@@ -24,7 +25,7 @@ pub(crate) struct Asset {
 }
 
 /// 配る file。
-pub(crate) const ASSETS: [Asset; 6] = [
+pub(crate) const ASSETS: [Asset; 7] = [
     Asset {
         path: "/",
         content_type: "text/html; charset=utf-8",
@@ -57,10 +58,16 @@ pub(crate) const ASSETS: [Asset; 6] = [
         content_type: "application/wasm",
         body: include_bytes!(concat!(env!("OUT_DIR"), "/screen_bg.wasm")),
     },
+    // 紙面（`/paper`）の style。紙面の CSP は inline の style を許さないので、file で配る。
+    Asset {
+        path: "/paper.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../web-src/paper.css"),
+    },
 ];
 
 /// 配る file ごとの `ETag`（[`ASSETS`] と同じ並び。初めて要る時に 1 度だけ量る）。
-static ETAGS: LazyLock<[HeaderValue; 6]> = LazyLock::new(|| {
+static ETAGS: LazyLock<[HeaderValue; 7]> = LazyLock::new(|| {
     ASSETS.map(|asset| HeaderValue::from_str(&etag(asset.body)).expect("ETag は header に書ける字"))
 });
 

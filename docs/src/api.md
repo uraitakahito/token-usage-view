@@ -5,6 +5,7 @@
 | 道 | 中身 |
 |---|---|
 | `GET /api/usage` | 使用量（夜の計器盤と、セッションの画面）。下の節 |
+| `GET /paper` | 紙面（HTML）。引数は `/api/usage` と同じ。下の「紙面の道」 |
 | `GET /healthz` | token-usage-view 自身が生きているか（版・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
 | `GET /licenses/<名>` | 画面と一緒に配る物の許しの文 |
 
@@ -46,6 +47,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
     "roles": [{"name": "software-engineer", "sessions": 3, "requests": 190, "cost": 10750000, "tokens": {…}}],
     "subjects": [{"name": "AI-118", "sessions": 2, "requests": 120, "cost": 7180000, "tokens": {…}}],
     "sessions": [{"id": "…", "name": "ai-118-swe.1", "role": "software-engineer", "subject": "AI-118", "model": "claude-opus-5-5", "effort": "high", "requests": 88, "tokens": {…}, "costs": {…}}],
+    "flows": [{"model": "claude-opus-5-5", "role": "software-engineer", "subject": "AI-118", "cost": 6400000}],
     "long": {"models": [{"model": "claude-haiku-5-5", "threshold": 100000, "terms": "haiku", "requests": 30, "over": 4, "straddle": 0, "extra": 250000, "extraPartial": false, "peak": 112000}], "unknown": [], "banded": true}
   }
 }
@@ -68,6 +70,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   - `projects`: 班の候補（期間の内に行のあるセッションの、ラベル `tpm.project` の path ごと。セッションの多い順）。`name` は folder の終わりの名（`/work/projects/ai` → `ai`）で、ほかの班と終わりの名が重なる班は path。`path` はラベルの値。
   - `roles`・`subjects`: 役割ごと・課題ごと（額の大きい順。読めないセッションは `name` が `null`）。下の「役割と課題の決まり」で読む。
   - `sessions`: セッションごと（額の大きい順）。`model` は額のいちばん大きい model、`effort` はいちばん後の行の effort。
+  - `flows`: 額の流れ。行の model（「ほか」に束ねない）・役割・課題の組ごとの額（額の大きい順。役割と課題は `roles`・`subjects` と同じ決まりで、読めなければ `null`）。和は `total.cost`。紙面の帯の図が使う。
   - `long`: 長い入力の割増。castlist の行の `longRequestCount`・`longExtraCostMicroUsd`・`longThresholdTokens` の在る行は、その数を足す。無い行は、記録の段（25,000 tokens 刻みの `buckets`）から、model ごとの境と倍の表で数える（`banded` が `true`。近い値）。境をまたぐ段のリクエストは `straddle`、倍が欄ごとに違う model の余分は出せない（`extra` が `null`）。表にも無く欄も無い model は `unknown`。
 
 ### 役割と課題の決まり
@@ -92,6 +95,14 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 | `params-window` | `from` と `to` の片方だけ・`period` と重ねた |
 | `period-not-after` | `to` が `from` より後でない |
 | `period-too-long` | 31 日より長い |
+
+## 紙面の道（`GET /paper`）
+
+紙面の HTML（[画面](screen.md#紙面paper)）。引数と、castlist への問いは `/api/usage` と同じで、同じ答え（上の形）から組む。答えは控えない。
+
+- 言葉は、`Accept-Language` の初めの言葉が `ja` で始まれば日本語、ほかは英語（無ければ英語）。字は画面と同じ訳の file から引く。答えに `Vary: Accept-Language` と `Cache-Control: no-store` を付ける。
+- 引数の誤りと castlist に聞けない時は、`/api/usage` と同じ状態（400・503 など）と header `X-Amzn-Errortype` の型の名で、訳を HTML で返す。
+- CSP は、ほかの画面より狭い `default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`（script を許さない。style は server の配る `/paper.css` だけで、inline の `<style>` も `style` 属性も許さない）。
 
 ## 誤りの答え
 

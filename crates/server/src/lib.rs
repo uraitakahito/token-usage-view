@@ -2,12 +2,14 @@
 //!
 //! 今あるのは: 設定（[`config`]）・アクセス制御の層（`guard.rs`）・`/healthz`・画面を配るパス（`/` と、その script・style・wasm・
 //! tab の印。`web.rs`）・画面と一緒に配る物の許しの文（`/licenses/<名>`。`licenses.rs`）・画面が読むパス（`/api/usage`。
-//! `usage.rs`。castlist の使用量の行を読んで、芯の計算で画面の形にして返す。呼ぶ所は `upstream.rs`。引数は `params.rs`）。
+//! `usage.rs`。castlist の使用量の行を読んで、芯の計算で画面の形にして返す。呼ぶ所は `upstream.rs`。引数は `params.rs`）・
+//! 紙面（`/paper`。`paper.rs`。同じ答えから HTML と SVG を組んで返す）。
 //! data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 pub mod config;
 mod errors;
 mod guard;
 mod licenses;
+mod paper;
 mod params;
 mod upstream;
 mod usage;
@@ -35,6 +37,11 @@ pub use crate::licenses::{DEFAULT_DIR as DEFAULT_LICENSES_DIR, HTML_CSP as LICEN
 /// 要素の `style` 属性だけは `style-src-attr 'unsafe-inline'` で許す。egui の Web 版（eframe 0.38）は、文字の入力を受ける
 /// 見えない要素などの位置を `style` 属性に書くため（断ると console に CSP の違反が出る）。
 pub const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+/// 紙面（`/paper`。server が組む HTML）の Content-Security-Policy。script は 1 つも許さない。style は自分の配る
+/// `/paper.css` だけ（inline の `<style>` も `style` 属性も許さない。色と大きさは class と SVG の属性で書く）。
+/// [`guard`] の層は、自分の CSP を付けた答えには [`CSP`] を重ねない。
+pub const PAPER_CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /// 1 つの問い合わせにかけてよい長さ。過ぎれば 503 `Unavailable` で返す（呼ぶ先を待つのは、1 度に
 /// [`upstream::TIMEOUT`] の 4 秒まで）。
@@ -93,7 +100,11 @@ pub fn app_with(config: Config) -> Router {
         )
         .route(
             token_usage_view_core::usage::API,
-            get(usage::usage).with_state(upstreams),
+            get(usage::usage).with_state(upstreams.clone()),
+        )
+        .route(
+            token_usage_view_core::usage::PAPER,
+            get(paper::paper).with_state(upstreams),
         );
     for (n, asset) in web::ASSETS.iter().enumerate() {
         router = router.route(

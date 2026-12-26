@@ -1,5 +1,5 @@
 # 画面の字（日本語）。英語の字は ../en/main.ftl に、同じ鍵で置く（tests/locales.rs が、鍵と変数の名を突き合わせる）。
-# 引数（{ $名 }）は画面が埋める。鍵のうち、upstream-・params-・period-・session-unknown・internal-error は、server が答えに書く訳の鍵。
+# 引数（{ $名 }）は画面が埋める。紙面（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error は、server が答えに書く訳の鍵。
 
 # 画面の頭
 version = 版 { $version }
@@ -106,6 +106,20 @@ long-terms-haiku = 100,000 tokens を越えると、どの欄も 5 倍
 long-terms-astra = 272,000 tokens を越えると、入力と cache が 2 倍・出力が 1.5 倍
 long-banded = 前の行は、記録の段（25,000 tokens 刻み）から数えた近い値
 long-unknown = 割増の分からない model: { $models }
+
+# 紙面（/paper。server が HTML で組む字）
+paper-summary = { $tokens } トークン · { $sessions } セッション · { $requests } リクエスト
+paper-breakdown = トークンの内訳
+paper-share = { $value }（{ $share }）
+paper-flow-title = 額の流れ: model → 役割 → 課題
+paper-models-title = model ごと
+paper-sessions-title = セッションごと
+paper-col-role = 役割
+paper-col-model = model
+paper-col-sessions = セッション
+paper-col-requests = リクエスト
+paper-col-share = 割合
+paper-failed = 紙面を描けません
 
 # 並べる字の区切り
 list-separator = ・

@@ -1,0 +1,351 @@
+/* 紙面（/paper）の style。明るい紙の地に、字が主の頁。server が組む HTML と inline の SVG の class に当てる
+   （紙面の CSP は inline の style を許さないので、色と大きさはみなここに書く）。font は環境の物だけ（外から読まない）。 */
+:root {
+  --paper: #f7f3ea;
+  --ink: #1f1c17;
+  --mute: #6d6558;
+  --rule: #d9d0bf;
+  --gold: #8a5d00;
+  --model: #3d5a80;
+  --role: #b07d12;
+  --subject: #6d6558;
+  --warn: #a12a1f;
+  color-scheme: light;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 1240px;
+  padding: 0 32px 48px;
+}
+
+a {
+  color: inherit;
+}
+
+/* 上の帯: 名と版、3 つの見方。 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.bar .name {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.bar .version {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.views {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+}
+
+.views a,
+.views .soon {
+  padding: 3px 10px;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.views a:hover {
+  background: rgba(31, 28, 23, 0.08);
+}
+
+.views a[aria-current] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.views .soon {
+  color: var(--mute);
+}
+
+/* 期間と班の link。 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  padding: 10px 0;
+}
+
+.filters .label {
+  color: var(--mute);
+  margin-left: 10px;
+}
+
+.filters .label:first-child {
+  margin-left: 0;
+}
+
+.chip {
+  padding: 1px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.chip[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* 頭: 左に額と内訳、右に額の流れの図。 */
+.top {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 40px;
+  margin-top: 18px;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.amount {
+  margin: 0;
+  font-size: 84px;
+  font-weight: 200;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.sub,
+.change {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+
+.session {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 28px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.breakdown dt,
+.breakdown dd {
+  margin: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.breakdown dt {
+  color: var(--mute);
+}
+
+.breakdown dd {
+  text-align: right;
+}
+
+/* 額の流れの図。 */
+.flow-figure {
+  margin: 0;
+}
+
+.flow-figure figcaption {
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.flow {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.flow text {
+  fill: var(--ink);
+  font-size: 12px;
+}
+
+.flow .node.model {
+  fill: var(--model);
+}
+
+.flow .node.role {
+  fill: var(--role);
+}
+
+.flow .node.subject {
+  fill: var(--subject);
+}
+
+.flow .band {
+  opacity: 0.32;
+  transition: opacity 0.15s;
+}
+
+.flow .band.model {
+  fill: var(--model);
+}
+
+.flow .band.role {
+  fill: var(--role);
+}
+
+/* 帯に乗せると、その帯だけが濃くなる（script は使わない）。 */
+.flow .band:hover {
+  opacity: 0.7;
+}
+
+/* 表。 */
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0 32px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th {
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 行の名（役割・課題・model・セッション）は、- の所で折らない。 */
+td:first-child {
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.notes {
+  margin-top: 32px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.notes p {
+  margin: 2px 0;
+}
+
+/* 読めなかった時の頁。 */
+.problem {
+  margin-top: 48px;
+}
+
+.problem h1 {
+  margin: 4px 0 8px;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.problem .why {
+  font-size: 17px;
+}
+
+/* 幅の狭い画面: 図を額の下に回す。 */
+@media (max-width: 900px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 印刷: 白い紙に黒い字。帯と link の並びは出さず、図と表を頁の途中で割らない。 */
+@media print {
+  :root {
+    --paper: #fff;
+    --ink: #000;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+
+  html {
+    font-size: 11pt;
+  }
+
+  body {
+    max-width: none;
+    padding: 0;
+  }
+
+  .views,
+  .filters {
+    display: none;
+  }
+
+  .top {
+    grid-template-columns: 1fr 1.6fr;
+  }
+
+  .amount {
+    font-size: 54pt;
+  }
+
+  .flow .band {
+    opacity: 0.4;
+  }
+
+  figure,
+  table,
+  tr {
+    break-inside: avoid;
+  }
+
+  a {
+    text-decoration: none;
+  }
+}

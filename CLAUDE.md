@@ -4,7 +4,7 @@ AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画�
 
 ## 作り
 
-- `crates/server`: 画面を配る server（package `token-usage-view`・binary `token-usage-view-server`）。アクセス制御・`/healthz`・画面の file・`/licenses/`・画面が読む道 `/api/usage`（`src/usage.rs`。castlist の `ListUsage`・`GetSession` を `src/upstream/castlist.rs` で読む）。data も鍵も token も持たない。
+- `crates/server`: 画面を配る server（package `token-usage-view`・binary `token-usage-view-server`）。アクセス制御・`/healthz`・画面の file・`/licenses/`・画面が読む道 `/api/usage`（`src/usage.rs`。castlist の `ListUsage`・`GetSession` を `src/upstream/castlist.rs` で読む）・紙面 `/paper`（`src/paper.rs`。同じ答えから HTML と SVG を組む。字は app の `locales/` を引く）。data も鍵も token も持たない。
 - `crates/core`: server と画面の両方が使う物（名と版・訳の鍵と値・節ごとの成否・誤りの答えの本文・数と時刻と URL の引数の字・`/api/usage` の答えの型と使用量をまとめる計算 `src/usage/`）。HTTP・時計・file に触れない。wasm でも build する。
 - `crates/app`: 画面（egui を WebAssembly にして server が配る）。暗い地だけ。字は `locales/{ja,en}/main.ftl`。
 - `crates/castlist-client`: castlist の定義（`model/castlist/`）から `ci/gen.sh` が作った crate。手で直さない。
@@ -13,7 +13,7 @@ AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画�
 ## 3 つの見方と段
 
 - 見方: 夜の計器盤（`/`）・紙面（`/paper`）・観測台（`/observatory`。host の負荷と重ねる）。上の帯に 3 つの名を並べ、まだ無い見方は「準備中」で押せない。
-- 段: 骨 → 案 1（今。夜の計器盤）→ lightboard の使用量の画面を外す → 案 3 → 案 2。段ごとに、要る物（読む道・部品・試験）をその段で足す。先の段の物を先に置かない。例外: castlist を呼ぶ所（`src/upstream.rs`・`src/upstream/castlist.rs`）と誤りの答え（`src/errors.rs`）は、雛形から写す手間を省くため骨の段に先に置いた（案 1 の段で使い始め、`#[expect(dead_code)]` は外した）。
+- 段: 骨 → 案 1（夜の計器盤）→ lightboard の使用量の画面を外す → 案 3（今。紙面）→ 案 2。段ごとに、要る物（読む道・部品・試験）をその段で足す。先の段の物を先に置かない。例外: castlist を呼ぶ所（`src/upstream.rs`・`src/upstream/castlist.rs`）と誤りの答え（`src/errors.rs`）は、雛形から写す手間を省くため骨の段に先に置いた（案 1 の段で使い始め、`#[expect(dead_code)]` は外した）。
 
 ## 決まり
 

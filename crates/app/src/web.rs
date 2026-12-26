@@ -3,7 +3,7 @@
 //! 画面（[`App`]）を canvas に出す。ここは薄い層:
 //! - ブラウザの言葉（`navigator.language`）と、開いた URL の引数（`location.search`）を渡す。戻る・進む（`popstate`）でも渡し直す。
 //! - 画面の頼み（[`Effect`]）を行う: 同じ源の server の `/api/…` を読む（ehttp。ブラウザの fetch。CSP の `connect-src 'self'`）・
-//!   URL を替えて履歴に積む。
+//!   URL を替えて履歴に積む・ほかの見方（紙面）の頁を開く。
 //! - 画面の今の状態を、`document.body` の `data-` の欄に書く（`data-state`・`data-lang`・`data-view`・`data-usage`。ブラウザの
 //!   試験が読む）。
 //! - 起こしたら canvas に focus を置く（egui は canvas の key だけを聞く）。
@@ -111,6 +111,14 @@ impl Shell {
                     });
                 if let Err(error) = pushed {
                     log::error!("履歴に積めない: {error:?}");
+                }
+            }
+            Effect::Open(url) => {
+                let opened = web_sys::window()
+                    .ok_or_else(|| JsValue::from_str("no window"))
+                    .and_then(|window| window.location().assign(&url));
+                if let Err(error) = opened {
+                    log::error!("{url} を開けない: {error:?}");
                 }
             }
         }
