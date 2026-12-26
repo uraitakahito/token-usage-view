@@ -1,8 +1,8 @@
-f ./token-usage-view-server
 d ./licenses
-f ./licenses/token-usage-view-LICENSE
-f ./licenses/token-usage-view-server.third-party.txt
-f ./licenses/token-usage-view-web.third-party.txt
 f ./licenses/musl-COPYRIGHT
 f ./licenses/rust-std-COPYRIGHT.html
 f ./licenses/third-party-holders.txt
+f ./licenses/token-usage-view-LICENSE
+f ./licenses/token-usage-view-server.third-party.txt
+f ./licenses/token-usage-view-web.third-party.txt
+f ./token-usage-view-server
