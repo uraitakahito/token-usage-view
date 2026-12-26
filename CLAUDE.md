@@ -19,7 +19,7 @@ AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画�
 
 - push は `roster push`。worktree は `../token-usage-view-worktrees/<branch の / を - に>` に置く。
 - macOS の runner は使わない。
-- action は commit の SHA で、image は digest で留める。image は Docker Hub でなく ECR Public か quay.io から取る。
+- action は commit の SHA で、image は digest で留める。image は Docker Hub でなく ECR Public か quay.io から取る（CI と release の元の image だけ、ECR Public が断った時と取り直しを使い切った時に、同じ digest を `mirror.gcr.io` から取る。`ci/pull-image.sh --build-args`）。
 - 共有の環境（動かしている `token-usage-view` の container）は、メンバーが勝手に起こす・止めない（`.claude/roles/config.jsonc` の `infra`）。手元で試す口は、TPM が分けた帯（AI-118 は `18860`〜`18869`）から取り、動かしている口（`8822`）と重ならない物にする。docs と `ci/smoke-image.sh` の既定の `18822` は例なので、手元では帯の口を `TOKEN_USAGE_VIEW_LISTEN`・`SMOKE_PORT` で渡す。
 - 公開する写し（本・README・PR）は、`e2e/stub.mjs` の作り物の相手に向けた画面から撮る。
 - repo の字に、ほかの道具の名と、コンピューターを指す「機械」を書かない（`ci/check-wording.sh`。この file と `.claude/` は見ない）。
