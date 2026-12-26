@@ -3419,6 +3419,7 @@ dependencies = [
  "axum",
  "castlist_client",
  "flate2",
+ "fluent-bundle",
  "http-body 1.1.0",
  "http-body-util",
  "serde",

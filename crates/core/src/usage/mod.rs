@@ -21,6 +21,8 @@ use crate::section::Section;
 pub const API: &str = "/api/usage";
 /// 画面の path（計器盤も、セッションの画面も）。
 pub const PATH: &str = "/";
+/// 紙面の path（server が HTML を返す。引数は [`API`] と同じ）。
+pub const PAPER: &str = "/paper";
 
 /// 班・役割・課題を読むラベルの鍵。
 pub const PROJECT: &str = "tpm.project";

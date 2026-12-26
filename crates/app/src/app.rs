@@ -4,7 +4,7 @@
 //! 画面の URL の引数（`period`・`from`・`to`・`project`・`session`）は、そのまま `GET /api/usage` に渡す（確かめるのは server）。
 use egui::{Button, CentralPanel, Panel, RichText, ScrollArea, Ui};
 use token_usage_view_core::query::{self, Pairs};
-use token_usage_view_core::usage::{API, PATH, Usage};
+use token_usage_view_core::usage::{API, PAPER, PATH, Usage};
 use token_usage_view_core::{NAME, VERSION};
 
 use crate::dashboard::{self, Ask};
@@ -23,6 +23,8 @@ pub enum Effect {
     Fetch(Fetch),
     /// 今の URL をこの path に替え、履歴に 1 つ積む。
     Push(String),
+    /// ほかの見方（server が返す頁）へ移る（ブラウザが開き直す）。
+    Open(String),
 }
 
 /// 画面の今の状態（ブラウザでは `document.body` の `data-` の欄に書く。ブラウザの試験が読む）。
@@ -127,7 +129,7 @@ impl App {
     }
 
     /// 描く: 上の帯に製品の名と版と 3 つの見方の名、その下に夜の計器盤（セッションの画面なら、そのセッションだけの計器盤）。
-    /// 見方のうち、今あるのは夜の計器盤（`/`）だけ。紙面と観測台は、足すまで「準備中」で押せない。
+    /// 紙面（`/paper`）を押すと、今の URL の引数のまま紙面へ移る。観測台は、足すまで「準備中」で押せない。
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set(self.lang);
         let mut asks = Vec::new();
@@ -142,10 +144,12 @@ impl App {
                 if here.clicked() && self.session().is_some() {
                     asks.push(Ask::Go(Pairs::new()));
                 }
-                for view in [t("view-paper"), t("view-observatory")] {
-                    let soon = t_with("view-soon", [("view", view.into())]);
-                    ui.add_enabled(false, Button::new(soon));
+                if ui.add(Button::selectable(false, t("view-paper"))).clicked() {
+                    let url = query::url(PAPER, &self.query);
+                    self.effects.push(Effect::Open(url));
                 }
+                let soon = t_with("view-soon", [("view", t("view-observatory").into())]);
+                ui.add_enabled(false, Button::new(soon));
             });
         });
         let mut reload = false;

@@ -44,6 +44,25 @@ pub fn percent(share: f64) -> String {
     format!("{:.1} %", share * 100.0)
 }
 
+/// 前の値 `before` から今の値 `now` への増減（%）。丸めて 0 になる差（0.5 % 未満）は 0。`before` が 0 以下なら無い。
+pub fn change(now: i64, before: i64) -> Option<f64> {
+    if before <= 0 {
+        return None;
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let rate = (now - before) as f64 / before as f64 * 100.0;
+    Some(if rate.abs() < 0.5 { 0.0 } else { rate })
+}
+
+/// 増減の字（`+12 %`・`-3 %`。0 は符号を付けずに `±0 %`）。
+pub fn signed_percent(rate: f64) -> String {
+    if rate == 0.0 {
+        "±0 %".to_owned()
+    } else {
+        format!("{rate:+.0} %")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +82,19 @@ mod tests {
         assert_eq!(tokens(41_249_999), "41.2 M");
         assert_eq!(tokens(1_550_000_000), "1.6 B");
         assert_eq!(percent(0.884), "88.4 %");
+    }
+
+    #[test]
+    fn 増減は前の値に比べた割合で_丸めて_0_なら符号を付けない() {
+        assert_eq!(
+            change(112, 100).map(signed_percent).as_deref(),
+            Some("+12 %")
+        );
+        assert_eq!(change(97, 100).map(signed_percent).as_deref(), Some("-3 %"));
+        assert_eq!(
+            change(1_004, 1_000).map(signed_percent).as_deref(),
+            Some("±0 %")
+        );
+        assert_eq!(change(5, 0), None);
     }
 }

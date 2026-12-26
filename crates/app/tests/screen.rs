@@ -165,6 +165,8 @@ fn usage(session: Option<Section<SessionHead>>) -> Usage {
                 line(SE1, "ai-118-swe.1", 6_400_000 + 10_000),
                 line("s-2", "tpm/ai", 3_490_000 + 6_400_000),
             ],
+            // 額の流れは紙面だけが描く（計器盤は使わない）。
+            flows: Vec::new(),
             long: Long {
                 models: vec![Model {
                     model: "claude-haiku-5-5".into(),
@@ -189,19 +191,19 @@ fn body(usage: &Usage) -> Result<Vec<u8>, Failure> {
 }
 
 #[test]
-fn 上の帯に題と版と_3_つの見方を出し_今あるのは夜の計器盤だけ() {
-    for (lang, version, dashboard, soon) in [
+fn 上の帯に題と版と_3_つの見方を出し_観測台だけが準備中() {
+    for (lang, version, views, soon) in [
         (
             Lang::Ja,
             format!("版 {VERSION}"),
-            "夜の計器盤",
-            ["紙面（準備中）", "観測台（準備中）"],
+            ["夜の計器盤", "紙面"],
+            "観測台（準備中）",
         ),
         (
             Lang::En,
             format!("Version {VERSION}"),
-            "Night dashboard",
-            ["Paper (coming soon)", "Observatory (coming soon)"],
+            ["Night dashboard", "Paper"],
+            "Observatory (coming soon)",
         ),
     ] {
         let mut app = App::new(lang, "");
@@ -213,18 +215,16 @@ fn 上の帯に題と版と_3_つの見方を出し_今あるのは夜の計器�
         let harness = harness(app);
         harness.get_by_label("token-usage-view");
         harness.get_by_label(&version);
-        assert!(
-            !harness
-                .get_by_label(dashboard)
-                .accesskit_node()
-                .is_disabled()
-        );
-        for view in soon {
+        for view in views {
             assert!(
-                harness.get_by_label(view).accesskit_node().is_disabled(),
-                "{view} は押せない"
+                !harness.get_by_label(view).accesskit_node().is_disabled(),
+                "{view} は押せる"
             );
         }
+        assert!(
+            harness.get_by_label(soon).accesskit_node().is_disabled(),
+            "{soon} は押せない"
+        );
         assert_eq!(harness.state().lang(), lang);
         assert_eq!(
             harness.state().status(),
@@ -306,6 +306,22 @@ fn 期間と班の札を押すと_url_を替えて読み直す() {
     harness.run();
     let effects = harness.state_mut().take_effects();
     assert_eq!(effects[0], Effect::Push("/?period=7d&project=ai".into()));
+}
+
+#[test]
+fn 紙面を押すと_今の引数のまま紙面の頁を開く() {
+    let search = "?period=7d&project=ai";
+    let mut harness = opened(
+        search,
+        "/api/usage?period=7d&project=ai",
+        body(&usage(None)),
+    );
+    harness.get_by_label("紙面").click();
+    harness.run();
+    assert_eq!(
+        harness.state_mut().take_effects(),
+        [Effect::Open("/paper?period=7d&project=ai".into())]
+    );
 }
 
 #[test]

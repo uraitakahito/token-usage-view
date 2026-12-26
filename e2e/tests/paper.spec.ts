@@ -1,0 +1,57 @@
+// 紙面（/paper）を、偽の castlist（e2e/stub.mjs）を相手に、本物のブラウザで開く。紙面は server が組む HTML と SVG で、
+// script を持たないので、字は DOM に在る（選んで写せる）。印刷の形（@media print）と、上の帯の link が引数を引き継ぐことも見る。
+import { expect, test } from '@playwright/test';
+import { collectProblems } from './helpers';
+
+const ARGS = 'period=7d&project=ai';
+
+test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯は引数を引き継ぐ（console の誤りと CSP の違反は 0）`, async ({
+  page,
+  request,
+}) => {
+  const problems = collectProblems(page);
+  const response = await page.goto(`/paper?${ARGS}`);
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle('token-usage-view · 紙面');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  expect(await page.locator('script').count(), 'script を置かない').toBe(0);
+
+  // 大きな額は、/api/usage の合計と同じ（同じ答えから描く）。
+  const usage = await (await request.get(`/api/usage?${ARGS}`)).json();
+  const amount = page.locator('h1.amount');
+  await expect(amount).toHaveAttribute('data-micro-usd', String(usage.tally.total.cost));
+  await expect(amount).toHaveText(/^\$[0-9,]+\.[0-9]{2}$/);
+
+  // 字は DOM に在り、選んで写せる。
+  await amount.selectText();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(await amount.textContent());
+  await expect(page.locator('svg.flow text', { hasText: 'software-engineer' })).toHaveCount(1);
+  await expect(page.locator('table')).toHaveCount(4);
+
+  // 上の帯: 夜の計器盤と紙面は、今の引数を引き継ぐ link。観測台は準備中で link でない。
+  await expect(page.locator('a[data-view="dashboard"]')).toHaveAttribute('href', `/?${ARGS}`);
+  await expect(page.locator('a[data-view="paper"]')).toHaveAttribute('href', `/paper?${ARGS}`);
+  await expect(page.locator('[data-view="observatory"]')).toHaveText('観測台（準備中）');
+  await expect(page.locator('a[data-view="observatory"]')).toHaveCount(0);
+
+  // 印刷の形: 帯と link の並びを隠す。
+  await expect(page.locator('nav.views')).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('nav.views')).toBeHidden();
+  await expect(page.locator('nav.filters')).toBeHidden();
+  await expect(amount).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+
+  // 帯の link で、引数のまま夜の計器盤へ戻る。
+  await page.locator('a[data-view="dashboard"]').click();
+  await expect(page).toHaveURL(`/?${ARGS}`);
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'ready');
+  expect(problems).toEqual([]);
+});
+
+test('知らない引数は、/api/usage と同じ 400 で、訳を HTML で出す', async ({ page }) => {
+  const response = await page.goto('/paper?week=1');
+  expect(response?.status()).toBe(400);
+  await expect(page.locator('h1')).toHaveText('紙面を描けません');
+  await expect(page.locator('p.why')).toHaveText('知らない引数 week（受けるのは period・from・to・project・session）');
+});

@@ -1,4 +1,4 @@
-//! 画面を配るパス: `/`（HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`。
+//! 画面を配るパス: `/`（HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`・`/paper.css`。
 //! - どれも、決まった Content-Type・`Cache-Control: no-cache`・中身の写しの `ETag`（`If-None-Match` が合えば 304）。
 //! - `Accept-Encoding: gzip` の問いには gzip で返す。アクセス制御の層が断る答えは、そのまま。
 //! - `HEAD` の答えの header は、`GET` と同じ。
@@ -20,7 +20,7 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 /// 配るパスと、その Content-Type。
-const ASSETS: [(&str, &str); 6] = [
+const ASSETS: [(&str, &str); 7] = [
     ("/", "text/html; charset=utf-8"),
     ("/app.css", "text/css; charset=utf-8"),
     ("/boot.js", "text/javascript; charset=utf-8"),
@@ -28,6 +28,8 @@ const ASSETS: [(&str, &str); 6] = [
     ("/favicon.svg", "image/svg+xml"),
     ("/screen.js", "text/javascript; charset=utf-8"),
     ("/screen_bg.wasm", "application/wasm"),
+    // 紙面（/paper）の style。
+    ("/paper.css", "text/css; charset=utf-8"),
 ];
 
 /// 画面がまだ build されていない時に、代わりに配る物に書いてある字。

@@ -10,6 +10,7 @@
 //!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。頭からは自動の圧縮の窓（ラベルと CLI）と
 //!   期間の内の要約の時刻（出来事）を、行からは文脈の伸びの図の分（[`context`]）を作る。
 //! - 期間の行を引けなければ、誤りの答え（[`crate::errors::Refusal`]）。答えは控えない（聞かれるたびに聞き直す）。
+//! - 紙面（`/paper`。[`crate::paper`]）も、同じ引数を [`read`] で読み、同じ答えから描く（2 つの見方の数が揃う）。
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -42,7 +43,12 @@ pub async fn usage(
     State(upstreams): State<Arc<Upstreams>>,
     uri: Uri,
 ) -> Result<Json<Usage>, Refusal> {
-    let params = Params::read(&uri, &NAMES)?;
+    read(&upstreams, &uri).await.map(Json)
+}
+
+/// URL の引数 `uri` の使用量（`/api/usage` の答え）。
+pub async fn read(upstreams: &Upstreams, uri: &Uri) -> Result<Usage, Refusal> {
+    let params = Params::read(uri, &NAMES)?;
     let project = params.one("project").map(str::to_owned);
     let session = params.session("session")?.map(str::to_owned);
     let now = clock::millis(OffsetDateTime::now_utc());
@@ -105,7 +111,7 @@ pub async fn usage(
         tracing::error!(error = %e, "使用量をまとめられない");
         Refusal::internal()
     })?;
-    Ok(Json(Usage {
+    Ok(Usage {
         window,
         period,
         step,
@@ -117,7 +123,7 @@ pub async fn usage(
         previous,
         tally,
         context,
-    }))
+    })
 }
 
 /// 期間。`from`・`to` が在れば、それ（期間の名は無い）。無ければ `period`（既定は、計器盤は 24 時間・セッションの画面は 30 日）。

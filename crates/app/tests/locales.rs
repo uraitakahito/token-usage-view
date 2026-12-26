@@ -1,7 +1,7 @@
 //! 訳の file（`locales/*/main.ftl`）と、code が引く鍵の突き合わせ。
 //!
 //! - どの言語の file も、同じ鍵と、鍵ごとに同じ変数の名を持つ。
-//! - 画面の code が `t("…")`・`t_with("…", …)` で引く鍵と、どの crate の code が `Text::new("…")` で書く鍵も、file に在り、
+//! - 画面と server（紙面）の code が `t("…")`・`t_with("…", …)` で引く鍵と、どの crate の code が `Text::new("…")` で書く鍵も、file に在り、
 //!   渡す変数の名が、訳の使う名と合う（server のアクセス制御の層の、`.` の在る鍵は除く）。file に在る鍵は、どこかの code が使う。
 //! - 鍵は、いつも字で書く（変数で渡すと、ここで拾えず、抜けが黙って通る）。
 // 試験の道具なので、file を同期で読む。
@@ -152,8 +152,11 @@ fn code_が使う鍵と変数が_訳の_file_の物と_過不足なく合う() {
     let app = code(&crates().join("app/src"));
     let others = ["core/src", "server/src"].map(|dir| code(&crates().join(dir)));
     let mut used = Vec::new();
-    for call in ["t(", "t_with("] {
-        used.extend(calls(&app, call));
+    // server の紙面（`src/paper/`）は、同じ訳の file を `words.t("…")` で引く。
+    for source in [&app, &others[1]] {
+        for call in ["t(", "t_with("] {
+            used.extend(calls(source, call));
+        }
     }
     for source in others.iter().chain([&app]) {
         // 鍵に `.` の在る物（`errors.host` など）は、server のアクセス制御の層が日本語の字に組んで返す鍵（server の

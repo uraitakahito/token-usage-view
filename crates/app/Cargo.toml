@@ -1,6 +1,6 @@
 # token-usage-view の画面（egui）。WebAssembly にして、server（crates/server）が配る。
 # 画面の状態と頼み（src/app.rs）・夜の計器盤（src/dashboard.rs。図は src/chart.rs、役割の印は src/shapes.rs、小さい部品は
-# src/parts.rs）・server から読む物（src/remote.rs）・色（src/theme.rs。暗い地だけ）・字の言葉（src/i18n.rs と locales/）。
+# src/parts.rs）・server から読む物（src/remote.rs）・色（src/theme.rs。暗い地だけ）・字の言葉（src/i18n.rs と locales/。locales/ は server の紙面も引く）。
 # ブラウザの入口（src/web.rs）は wasm の時だけ。
 # native でも build・test できる（試験は egui_kittest で、部品を名で引いて見る）。ブラウザに出すのは wasm の時だけ。
 [package]

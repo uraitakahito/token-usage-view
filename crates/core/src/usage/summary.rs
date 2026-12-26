@@ -1,4 +1,5 @@
-//! 使用量の行を、全体・model ごとの額の移り・役割ごと・課題ごと・セッションごとにまとめる計算（[`tally`]）。
+//! 使用量の行を、全体・model ごとの額の移り・役割ごと・課題ごと・セッションごと・額の流れ（model → 役割 → 課題）にまとめる計算
+//! （[`tally`]）。
 //!
 //! - 期間（`from <= toAt < to`）の外の行は数えない（castlist も同じ窓で返すが、ここでも見る）。
 //! - 班（ラベル `tpm.project`）で絞る時は、絞る前の行から班の候補を作る（絞っても候補が減らないように）。
@@ -89,6 +90,18 @@ pub struct Line {
     pub costs: Costs,
 }
 
+/// 額の流れの 1 筋（model・役割・課題の組ごとの額。紙面の帯の図が使う）。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Flow {
+    /// 行の model（「ほか」に束ねない）。
+    pub model: String,
+    /// 役割・課題（[`Group`] と同じ決まり。読めなければ無い）。
+    pub role: Option<String>,
+    pub subject: Option<String>,
+    pub cost: i64,
+}
+
 /// まとめた物。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,6 +120,8 @@ pub struct Tally {
     pub subjects: Vec<Group>,
     /// セッションごと（額の大きい順、同じなら名の順。名の無い物は後ろ）。
     pub sessions: Vec<Line>,
+    /// 額の流れ（model・役割・課題の組ごと。額の大きい順、同じなら model・役割・課題の名の順。和は `total.cost`）。
+    pub flows: Vec<Flow>,
     pub long: Long,
 }
 
@@ -214,6 +229,12 @@ pub fn tally(
         roles: groups(&picked, |row| role(&of, &row.session_id)),
         subjects: groups(&picked, |row| subject(&of, &spelled, &row.session_id)),
         sessions: lines(&picked, &of, &spelled),
+        flows: flows(&picked, |row| {
+            (
+                role(&of, &row.session_id),
+                subject(&of, &spelled, &row.session_id),
+            )
+        }),
         long: long::summarize(&picked),
     }
 }
@@ -329,6 +350,31 @@ fn groups<'a>(rows: &[&'a Row], name: impl Fn(&'a Row) -> Option<&'a str>) -> Ve
         })
         .collect();
     by_cost(&mut out, |g| g.cost, |g| g.name.as_deref());
+    out
+}
+
+/// model・役割・課題の組ごとの額。
+fn flows<'a>(
+    rows: &[&'a Row],
+    place: impl Fn(&'a Row) -> (Option<&'a str>, Option<&'a str>),
+) -> Vec<Flow> {
+    let mut sums: BTreeMap<(&str, Option<&str>, Option<&str>), i64> = BTreeMap::new();
+    for row in rows {
+        let (role, subject) = place(row);
+        let cost = sums.entry((&row.model, role, subject)).or_default();
+        *cost = cost.saturating_add(row.cost);
+    }
+    let mut out: Vec<Flow> = sums
+        .into_iter()
+        .map(|((model, role, subject), cost)| Flow {
+            model: model.to_owned(),
+            role: role.map(str::to_owned),
+            subject: subject.map(str::to_owned),
+            cost,
+        })
+        .collect();
+    // 安定な並べ替えなので、同じ額の間は鍵（model・役割・課題）の順のまま。
+    out.sort_by_key(|flow| std::cmp::Reverse(flow.cost));
     out
 }
 
@@ -674,6 +720,41 @@ mod tests {
         );
         // 行と一緒に名の来なかったセッション。
         assert_eq!(t.sessions.last().unwrap().name, None);
+        // 額の流れは、行の model（束ねない）・役割・課題の組ごとで、和は全体の額。
+        let flows: Vec<_> = t
+            .flows
+            .iter()
+            .map(|f| {
+                (
+                    f.model.as_str(),
+                    f.role.as_deref(),
+                    f.subject.as_deref(),
+                    f.cost,
+                )
+            })
+            .collect();
+        assert_eq!(
+            flows,
+            [
+                (
+                    "claude-sonnet-5-6",
+                    Some("software-engineer"),
+                    Some("AI-1"),
+                    400
+                ),
+                ("claude-opus-5-5", Some("tpm"), None, 200),
+                ("claude-opus-5-5", None, None, 100),
+                ("claude-opus-5-5", Some("staff-engineer"), Some("W-2"), 100),
+                (
+                    "claude-opus-5-5",
+                    Some("software-engineer"),
+                    Some("AI-1"),
+                    50
+                ),
+            ]
+        );
+        let sum: i64 = t.flows.iter().map(|f| f.cost).sum();
+        assert_eq!(sum, t.total.cost);
     }
 
     #[test]

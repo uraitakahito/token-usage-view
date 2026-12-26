@@ -3,7 +3,7 @@
 //! セッションの画面（`/?session=<id>`）は、頭にセッションの名とラベルを出し、ほかは同じ形でそのセッションだけを出す。
 use egui::{Align, Button, Label, Layout, RichText, Sense, Ui, vec2};
 use token_usage_view_core::clock;
-use token_usage_view_core::number::{count, dollars, percent, tokens};
+use token_usage_view_core::number::{self, count, dollars, percent, tokens};
 use token_usage_view_core::period::{DAY, Period};
 use token_usage_view_core::query::{self, Pairs};
 use token_usage_view_core::section::Section;
@@ -242,13 +242,9 @@ fn session_head(ui: &mut Ui, head: &Section<SessionHead>) {
 
 /// 前の期間との差の字と色。前の期間が無い・読めなければ無い。
 fn change(now: i64, before: i64) -> (String, egui::Color32) {
-    if before <= 0 {
+    let Some(rate) = number::change(now, before) else {
         return (t("change-none"), theme::MUTE);
-    }
-    #[allow(clippy::cast_precision_loss)]
-    let rate = (now - before) as f64 / before as f64 * 100.0;
-    // 丸めて 0 になる差は、符号を付けない（`-0 %` と出さない）。
-    let rate = if rate.abs() < 0.5 { 0.0 } else { rate };
+    };
     let color = if rate > 0.0 {
         theme::BAD
     } else if rate < 0.0 {
@@ -257,18 +253,7 @@ fn change(now: i64, before: i64) -> (String, egui::Color32) {
         theme::MUTE
     };
     (
-        t_with(
-            "change",
-            [(
-                "change",
-                if rate == 0.0 {
-                    "±0 %".to_owned()
-                } else {
-                    format!("{rate:+.0} %")
-                }
-                .into(),
-            )],
-        ),
+        t_with("change", [("change", number::signed_percent(rate).into())]),
         color,
     )
 }
