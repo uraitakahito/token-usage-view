@@ -76,6 +76,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 
 - 役割: ラベル `tpm.role`。無ければ名の決まり `<Key>-<役>.<番号>`（役の略 `swe`・`staff`・`lead`・`sustaining`・`devops`・`audit`・`tpm`）から。
 - 課題: ラベル `tpm.subject` → ラベル `tpm.key` の親（メンバーの Key `CAPTURE-475.staff` は `CAPTURE-475`。`.` の後が英小文字・数字・`-` だけの時に切る）→ 名の決まりの `<Key>`、の順。ただし課題をまたぐ役割（`tpm`・`director`・`auditor`・`devops-engineer`）と、人のセッション（`GetSession` の `kind` が `human`。`ListUsage` の行のセッションは種類を持たないので、頭だけ）は課題を持たない。
+- 課題の Key は、大小をそろえて束ねる（名の決まりから読む `ai-118` とラベルの `AI-118` は 1 つの課題）。見せる綴りは、ラベルから取った綴りを名から読んだ綴りより先に使う（`subjects[].name` とセッションの `subject` が同じ綴りになる）。
 
 ### 引数の誤り
 

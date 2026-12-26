@@ -121,9 +121,33 @@ fn role<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
     labels::role(&session.name, &session.labels)
 }
 
-fn subject<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
+/// 課題の Key の見せる綴り（大小をそろえた鍵ごとに 1 つ。ラベルから取った綴りを、名から読んだ綴りより先に使う）。
+fn spellings<'a>(of: &HashMap<&str, &'a Session>) -> HashMap<String, &'a str> {
+    let mut out: HashMap<String, (&'a str, bool)> = HashMap::new();
+    let mut ids: Vec<&&str> = of.keys().collect();
+    ids.sort();
+    for id in ids {
+        let session = of[*id];
+        if let Some((key, labelled)) = labels::subject_from(&session.name, &session.labels, None) {
+            let slot = out.entry(labels::fold(key)).or_insert((key, labelled));
+            if labelled && !slot.1 {
+                *slot = (key, true);
+            }
+        }
+    }
+    out.into_iter()
+        .map(|(fold, (key, _))| (fold, key))
+        .collect()
+}
+
+fn subject<'a>(
+    of: &HashMap<&str, &'a Session>,
+    spelled: &HashMap<String, &'a str>,
+    id: &str,
+) -> Option<&'a str> {
     let session = of.get(id)?;
-    labels::subject(&session.name, &session.labels, None)
+    let key = labels::subject(&session.name, &session.labels, None)?;
+    Some(spelled.get(&labels::fold(key)).copied().unwrap_or(key))
 }
 
 /// 期間の内で、班 `wanted`（見せる名か path。[`labels::project_matches`]）のセッションの行（班が無ければ、期間の内の行みな）。
@@ -172,6 +196,7 @@ pub fn tally(
 ) -> Tally {
     let of: HashMap<&str, &Session> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
     let projects = projects(window, rows, &of);
+    let spelled = spellings(&of);
     let picked = pick(window, rows, sessions, project);
     let mut costs = Costs::default();
     for row in &picked {
@@ -187,8 +212,8 @@ pub fn tally(
         models,
         spans,
         roles: groups(&picked, |row| role(&of, &row.session_id)),
-        subjects: groups(&picked, |row| subject(&of, &row.session_id)),
-        sessions: lines(&picked, &of),
+        subjects: groups(&picked, |row| subject(&of, &spelled, &row.session_id)),
+        sessions: lines(&picked, &of, &spelled),
         long: long::summarize(&picked),
     }
 }
@@ -318,7 +343,11 @@ struct LineSum<'a> {
     effort: Option<(i64, &'a str)>,
 }
 
-fn lines(rows: &[&Row], of: &HashMap<&str, &Session>) -> Vec<Line> {
+fn lines(
+    rows: &[&Row],
+    of: &HashMap<&str, &Session>,
+    spelled: &HashMap<String, &str>,
+) -> Vec<Line> {
     let mut sums: BTreeMap<&str, LineSum> = BTreeMap::new();
     for row in rows {
         let sum = sums.entry(row.session_id.as_str()).or_default();
@@ -349,7 +378,7 @@ fn lines(rows: &[&Row], of: &HashMap<&str, &Session>) -> Vec<Line> {
                 id: id.to_owned(),
                 name: of.get(id).map(|s| s.name.clone()),
                 role: role(of, id).map(str::to_owned),
-                subject: subject(of, id).map(str::to_owned),
+                subject: subject(of, spelled, id).map(str::to_owned),
                 model,
                 effort: sum.effort.map(|(_, effort)| effort.to_owned()),
                 requests: sum.requests,
@@ -374,7 +403,7 @@ mod tests {
     use crate::clock::parse;
     use crate::period::{DAY, Period, previous, step, window};
     use crate::usage::labels::KEY;
-    use crate::usage::{PROJECT, Parts, ROLE};
+    use crate::usage::{PROJECT, Parts, ROLE, SUBJECT};
 
     fn at(text: &str) -> i64 {
         parse(text).unwrap()
@@ -431,6 +460,35 @@ mod tests {
                 &[(PROJECT, WEB), (ROLE, "staff-engineer"), (KEY, "W-2.staff")],
             ),
         ]
+    }
+
+    #[test]
+    fn 課題は_大小をそろえて束ね_ラベルの綴りで見せる() {
+        let mut named = session("n", &[(PROJECT, AI)]);
+        "ai-1-swe.1".clone_into(&mut named.name);
+        let sessions = vec![
+            named,
+            session(
+                "s",
+                &[(PROJECT, AI), (ROLE, "staff-engineer"), (SUBJECT, "AI-1")],
+            ),
+        ];
+        let rows = [
+            row("n", "2026-12-26T09:00:00Z", "claude-opus-5-5", 300),
+            row("s", "2026-12-26T09:00:00Z", "claude-opus-5-5", 100),
+        ];
+        let t = tally(day(), HOUR, &rows, &sessions, None);
+        let subjects: Vec<_> = t
+            .subjects
+            .iter()
+            .map(|g| (g.name.as_deref(), g.sessions, g.cost))
+            .collect();
+        assert_eq!(subjects, [(Some("AI-1"), 2, 400)]);
+        assert!(
+            t.sessions
+                .iter()
+                .all(|line| line.subject.as_deref() == Some("AI-1"))
+        );
     }
 
     /// 2026-12-26 10:00 UTC までの 24 時間。

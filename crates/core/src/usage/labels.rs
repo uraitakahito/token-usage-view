@@ -46,13 +46,28 @@ pub fn subject<'a>(
     labels: &'a BTreeMap<String, String>,
     kind: Option<&str>,
 ) -> Option<&'a str> {
+    subject_from(name, labels, kind).map(|(key, _)| key)
+}
+
+/// [`subject`] と、それをラベルから取ったか（名から読んだ時は偽）。束ねる時に、ラベルの綴りを名の綴りより先に使う。
+pub fn subject_from<'a>(
+    name: &'a str,
+    labels: &'a BTreeMap<String, String>,
+    kind: Option<&str>,
+) -> Option<(&'a str, bool)> {
     let across = role(name, labels).is_some_and(|role| AXIS_ROLES.contains(&role));
     if kind == Some("human") || across {
         return None;
     }
     label(labels, SUBJECT)
         .or_else(|| label(labels, KEY).map(parent_key))
-        .or_else(|| from_name(name).0)
+        .map(|key| (key, true))
+        .or_else(|| Some((from_name(name).0?, false)))
+}
+
+/// 課題の Key を束ねる鍵（大小をそろえる。名から読む `ai-118` とラベルの `AI-118` を 1 つにする）。
+pub fn fold(key: &str) -> String {
+    key.to_lowercase()
 }
 
 /// 班のラベルの値（path）。
