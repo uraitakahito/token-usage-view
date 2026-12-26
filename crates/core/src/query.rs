@@ -50,17 +50,17 @@ mod tests {
 
     #[test]
     fn 読んで_同じ形に書き直す() {
-        let pairs = parse("?recorded=true&empty=&a%20b=c%2Fd");
+        let pairs = parse("?team=ai&empty=&a%20b=c%2Fd");
         assert_eq!(
             pairs,
             [
-                ("recorded".to_owned(), "true".to_owned()),
+                ("team".to_owned(), "ai".to_owned()),
                 ("a b".to_owned(), "c/d".to_owned())
             ]
         );
-        assert_eq!(one(&pairs, "recorded"), Some("true"));
+        assert_eq!(one(&pairs, "team"), Some("ai"));
         assert_eq!(one(&pairs, "empty"), None);
-        assert_eq!(url("/paper", &pairs), "/paper?recorded=true&a%20b=c%2Fd");
+        assert_eq!(url("/paper", &pairs), "/paper?team=ai&a%20b=c%2Fd");
         assert_eq!(url("/paper", &[]), "/paper");
     }
 }

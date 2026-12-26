@@ -6,11 +6,11 @@
 //! data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 pub mod config;
 // 画面が読むパスの誤りの答え（`Refusal`）は、そのパスを足すまで使わない。
-#[allow(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
+#[expect(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
 mod errors;
 mod guard;
 mod licenses;
-#[allow(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
+#[expect(dead_code, reason = "画面が読むパス（/api/…）を足す段で使う")]
 mod upstream;
 mod web;
 
