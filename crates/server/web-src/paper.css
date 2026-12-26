@@ -56,8 +56,7 @@ a {
   margin-left: 12px;
 }
 
-.views a,
-.views .soon {
+.views a {
   padding: 3px 10px;
   border-radius: 4px;
   text-decoration: none;
@@ -70,10 +69,6 @@ a {
 .views a[aria-current] {
   background: var(--ink);
   color: var(--paper);
-}
-
-.views .soon {
-  color: var(--mute);
 }
 
 /* 期間と班の link。 */

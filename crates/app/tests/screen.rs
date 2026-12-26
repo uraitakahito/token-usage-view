@@ -191,19 +191,17 @@ fn body(usage: &Usage) -> Result<Vec<u8>, Failure> {
 }
 
 #[test]
-fn 上の帯に題と版と_3_つの見方を出し_観測台だけが準備中() {
-    for (lang, version, views, soon) in [
+fn 上の帯に題と版と_3_つの見方を出し_どれも押せる() {
+    for (lang, version, views) in [
         (
             Lang::Ja,
             format!("版 {VERSION}"),
-            ["夜の計器盤", "紙面"],
-            "観測台（準備中）",
+            ["夜の計器盤", "紙面", "観測台"],
         ),
         (
             Lang::En,
             format!("Version {VERSION}"),
-            ["Night dashboard", "Paper"],
-            "Observatory (coming soon)",
+            ["Night dashboard", "Paper", "Observatory"],
         ),
     ] {
         let mut app = App::new(lang, "");
@@ -221,10 +219,6 @@ fn 上の帯に題と版と_3_つの見方を出し_観測台だけが準備中(
                 "{view} は押せる"
             );
         }
-        assert!(
-            harness.get_by_label(soon).accesskit_node().is_disabled(),
-            "{soon} は押せない"
-        );
         assert_eq!(harness.state().lang(), lang);
         assert_eq!(
             harness.state().status(),
@@ -233,6 +227,7 @@ fn 上の帯に題と版と_3_つの見方を出し_観測台だけが準備中(
                 lang: lang.id(),
                 view: "dashboard",
                 usage: "loading",
+                load: "",
             }
         );
     }

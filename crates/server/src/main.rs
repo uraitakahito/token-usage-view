@@ -27,7 +27,7 @@ async fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "使い方: token-usage-view-server（環境変数 TOKEN_USAGE_VIEW_LISTEN・TOKEN_USAGE_VIEW_CASTLIST_URL で起きる）";
+const USAGE: &str = "使い方: token-usage-view-server（環境変数 TOKEN_USAGE_VIEW_LISTEN・TOKEN_USAGE_VIEW_CASTLIST_URL・TOKEN_USAGE_VIEW_PROMETHEUS_URL で起きる）";
 
 /// 起きて、止める合図まで受け続ける。
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
@@ -47,12 +47,14 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
             )
         })?;
     // 待ち受けた所を出す（port を 0 にして空いた port を取らせた時も、取れた port が読める）。
-    // 聞く先（castlist）には、起きる時には聞かない（画面が読む時に聞く）。
+    // 聞く先（castlist・Prometheus）には、起きる時には聞かない（画面が読む時に聞く）。Prometheus の設定が無ければ `-`。
+    let prometheus = settings.prometheus.as_ref().map(|p| p.url());
     tracing::info!(
-        "{NAME} {} listen={} castlist={}",
+        "{NAME} {} listen={} castlist={} prometheus={}",
         env!("CARGO_PKG_VERSION"),
         listener.local_addr()?,
         settings.castlist.url(),
+        prometheus.as_deref().unwrap_or("-"),
     );
     let app = token_usage_view::app_with(token_usage_view::Config::from_settings(&settings));
     axum::serve(listener, app)

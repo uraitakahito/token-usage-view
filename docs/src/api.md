@@ -1,11 +1,13 @@
 # 画面が読む API
 
-画面は、ブラウザから同じ源の `/api/…` だけを読む（CSP の `connect-src 'self'`）。castlist には server が聞き、画面の形にして返す。どの道も `GET` だけで、アクセス制御の層（`Host` が `127.0.0.1`・`localhost` でない要求を断る・時間切れは 5 秒、など）を通る。答えは控えない（聞かれるたびに castlist に聞き直す）。
+画面は、ブラウザから同じ源の `/api/…` だけを読む（CSP の `connect-src 'self'`）。castlist と host の負荷の Prometheus には server が聞き、画面の形にして返す。どの道も `GET` だけで、アクセス制御の層（`Host` が `127.0.0.1`・`localhost` でない要求を断る・時間切れは 5 秒、など）を通る。答えは控えない（聞かれるたびに castlist に聞き直す）。
 
 | 道 | 中身 |
 |---|---|
 | `GET /api/usage` | 使用量（夜の計器盤と、セッションの画面）。下の節 |
+| `GET /api/observatory` | 観測台（使用量を時刻で束ねた額とトークン・セッションの帯・host の load）。下の節 |
 | `GET /paper` | 紙面（HTML）。引数は `/api/usage` と同じ。下の「紙面の道」 |
+| `GET /observatory` | 観測台の画面（`/` と同じ HTML。画面が path で見方を選ぶ） |
 | `GET /healthz` | token-usage-view 自身が生きているか（版・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
 | `GET /licenses/<名>` | 画面と一緒に配る物の許しの文 |
 
@@ -95,6 +97,47 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 | `params-window` | `from` と `to` の片方だけ・`period` と重ねた |
 | `period-not-after` | `to` が `from` より後でない |
 | `period-too-long` | 31 日より長い |
+
+`/api/observatory` も同じ鍵で断る（`session` は知らない名の引数）。
+
+## `GET /api/observatory`
+
+観測台（[画面](screen.md#観測台observatory)）の答え。castlist の使用量の行（`ListUsage`。`/api/usage` と同じ読み方）と、host の負荷の Prometheus の load を並べて聞き、1 つの答えで返す。答えは控えない。
+
+| 引数 | 中身 | 既定 |
+|---|---|---|
+| `period`・`from`・`to`・`project` | `/api/usage` と同じ（誤りも同じ 400。下の「引数の誤り」） | `/api/usage` と同じ（`24h`） |
+
+`session` は受けない（`params-unknown`）。Prometheus に送る問いの字は server が決めた `node_load1{job="node"}` だけで、引数から組まない（引数から作るのは、時刻と点の間の数だけ）。
+
+```json
+{
+  "window": {"from": 1798196400, "to": 1798282800},
+  "period": "24h",
+  "project": null,
+  "step": 60,
+  "bin": 600,
+  "asOf": 1798282320,
+  "read": 192,
+  "cut": null,
+  "projects": [{"name": "ai", "path": "/work/projects/ai", "sessions": 5}],
+  "usage": [{"from": 1798196400, "to": 1798197000, "cost": 520000, "tokens": 1830000, "requests": 12}],
+  "sessions": [{"id": "…", "name": "ai-118-swe.1", "role": "software-engineer", "subject": "AI-118", "from": 1798200000, "to": 1798280000, "cost": 6400000, "tokens": 98000000}],
+  "load": {"state": "ready", "data": {"points": [[1798196400, 21.4], [1798196460, 22.03]]}}
+}
+```
+
+- 時刻は、どれも UTC の UNIX の**秒**（`/api/usage` のミリ秒と違う。Prometheus の時刻に揃える）。額は 100 万分の 1 ドル、トークンは数（入力・cache の読みと書き・出力の計）。
+- `step` は load の点の間（秒）。60・120・300・600・900・1800・3600 秒…のうち、期間の点が 2,000 を越えない、いちばん短い物（24 時間は 60 秒・7 日は 600 秒・30 日と 31 日は 1,800 秒）。どれも Prometheus が値を取る間（15 秒）の倍数。
+- `bin` は額とトークンの束ねの長さ（秒）。同じ並びのうち `step` の倍数で、束ねの数が 200 を越えない、いちばん短い物（24 時間は 10 分・7 日は 1 時間・30 日は 6 時間）。束ねの境も load の点も、UNIX の秒の 0 からの `step` の倍数（UTC の境）なので、束ねの境はどれも load の点に重なる。
+- `usage`: 期間を `bin` の束ねに分けた物（時の順。行の無い束ねも 0 で入れる。初めと終わりの束ねは期間で切る）。castlist の行は、区間の終わり（`toAt`）の時刻の束ねに入れる（`/api/usage` と同じく、期間も `toAt` で決める）。班で絞った行。
+- `sessions`: セッションの帯（始まりの順）。`from` は期間の内の行の区間の初め（`fromAt`）のいちばん早い時刻（期間の初めより前なら期間の初め）、`to` は区間の終わり（`toAt`）のいちばん遅い時刻。役割と課題は `/api/usage` と同じ決まり。
+- `projects`・`read`・`cut`・`project`・`period` は `/api/usage` と同じ（`asOf` は秒）。
+- `load`: 節（`{"state": "ready", "data": {"points": [[時刻, 値], …]}}` か `{"state": "failed", "data": <訳>}`）。点は期間の初め（`step` の倍数に切り上げ）から、期間の終わりの前と今の早い方（`step` の倍数に切り下げ）まで。Prometheus に系列が無ければ点の無い `ready`、2 つ以上なら label の字の順の初めの系列。数でない値（`NaN`）の点は除く。まだ始まっていない期間は聞かず、点の無い `ready`。
+  - 設定 `TOKEN_USAGE_VIEW_PROMETHEUS_URL` が無い: 訳 `load-unset`（Prometheus に聞かない）。
+  - Prometheus に聞けない・誤りを返した・読めない答え: castlist と同じ訳 `upstream-failed`（`service` が `prometheus`。`why` は `upstream-unreachable`・`upstream-slow`・`upstream-returned`（状態の数）・`upstream-unreadable`）。待つのは 4 秒まで。
+  - どれも、答えは 200 のまま（ほかの節は出す）。
+- 期間の行を castlist に聞けなければ、`/api/usage` と同じ誤りの答え（503 `Unavailable` など）。
 
 ## 紙面の道（`GET /paper`）
 

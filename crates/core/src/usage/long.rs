@@ -228,6 +228,7 @@ mod tests {
     fn row(model: &str, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             session_id: "s".into(),
+            from_at: 0,
             to_at: 0,
             model: model.into(),
             agent: None,

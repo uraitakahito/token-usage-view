@@ -1,5 +1,5 @@
 # 画面の字（日本語）。英語の字は ../en/main.ftl に、同じ鍵で置く（tests/locales.rs が、鍵と変数の名を突き合わせる）。
-# 引数（{ $名 }）は画面が埋める。紙面（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error は、server が答えに書く訳の鍵。
+# 引数（{ $名 }）は画面が埋める。紙面（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error・load-unset は、server が答えに書く訳の鍵。
 
 # 画面の頭
 version = 版 { $version }
@@ -8,7 +8,29 @@ version = 版 { $version }
 view-dashboard = 夜の計器盤
 view-paper = 紙面
 view-observatory = 観測台
-view-soon = { $view }（準備中）
+
+# 観測台（/observatory）
+obs-about = 観測台の図（額・トークン・load・セッション { $sessions } 個）
+obs-grain = 額とトークンは { $bin }ごと・load は { $step }ごと（UTC の境で揃える）
+grain-seconds = { $n } 秒
+grain-minutes = { $n } 分
+grain-hours = { $n } 時間
+obs-cost = 額（1 時間あたり）
+obs-tokens = トークン（1 分あたり）
+obs-load = load（1 分）
+obs-load-source = host の負荷の Prometheus（node_load1）
+obs-load-top = 最大 { $load }
+obs-load-empty = この期間に load の点はありません
+obs-load-failed = load を読めません（{ $why }）
+obs-sessions = セッション（行の始まりから終わり）
+obs-more = 額の大きい物だけ。ほか { $n } セッション
+obs-rate-cost = { $cost }/時
+obs-rate-tokens = { $tokens }/分
+obs-at = { $time } のあたり
+obs-overlap = 重なっていたセッション
+obs-overlap-none = この時刻に動いていたセッションはありません
+obs-hint = 図の上で左右に動かすと、どの段も同じ時刻を指す
+load-unset = Prometheus の聞く先が設定されていません（TOKEN_USAGE_VIEW_PROMETHEUS_URL）
 
 # 上の行（期間と班）
 filter-period = 期間

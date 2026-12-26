@@ -1,14 +1,20 @@
 //! 画面の全部の状態と、描く所。
 //!
 //! HTTP・URL・ブラウザには触れない。頼みたいことは [`Effect`] で出し、外（ブラウザの入口 `web.rs` か、試験）が行う。
-//! 画面の URL の引数（`period`・`from`・`to`・`project`・`session`）は、そのまま `GET /api/usage` に渡す（確かめるのは server）。
+//! 見方は URL の path で決める（`/` は夜の計器盤、`/observatory` は観測台。同じ画面の 2 枚）。画面の URL の引数（`period`・`from`・
+//! `to`・`project`・`session`）は、そのまま夜の計器盤は `GET /api/usage` に、観測台は `GET /api/observatory` に渡す（確かめるのは
+//! server）。2 つの見方の間は、引数のまま（観測台へは `session` を外して）履歴に積んで移る。
 use egui::{Button, CentralPanel, Panel, RichText, ScrollArea, Ui};
+use token_usage_view_core::observatory::{self as obs, Observatory};
+use token_usage_view_core::period::Window;
 use token_usage_view_core::query::{self, Pairs};
+use token_usage_view_core::section::Section;
 use token_usage_view_core::usage::{API, PAPER, PATH, Usage};
 use token_usage_view_core::{NAME, VERSION};
 
 use crate::dashboard::{self, Ask};
 use crate::i18n::{self, Lang, t, t_with};
+use crate::observatory;
 use crate::parts::remote;
 use crate::remote::{Failure, Fetch, Remote};
 use crate::theme;
@@ -34,18 +40,56 @@ pub struct Status {
     pub state: &'static str,
     /// 今の言葉（`ja`・`en`）。
     pub lang: &'static str,
-    /// 見方（`dashboard`・`session`）。
+    /// 見方（`dashboard`・`session`・`observatory`）。
     pub view: &'static str,
-    /// `/api/usage` の読み（`loading`・`ready`・`failed`）。
+    /// 見方が読む物（夜の計器盤は `/api/usage`、観測台は `/api/observatory`）の読み（`loading`・`ready`・`failed`）。
     pub usage: &'static str,
+    /// 観測台の load の節（`ready`・`failed`。観測台でない・まだ読めていなければ空）。
+    pub load: &'static str,
+}
+
+/// 見方（画面の 2 枚。紙面は server が返す別の頁）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum View {
+    Dashboard,
+    Observatory,
+}
+
+impl View {
+    /// URL の path から（知らない path は夜の計器盤）。
+    fn of(path: &str) -> Self {
+        if path == obs::PATH {
+            Self::Observatory
+        } else {
+            Self::Dashboard
+        }
+    }
+
+    fn path(self) -> &'static str {
+        match self {
+            Self::Dashboard => PATH,
+            Self::Observatory => obs::PATH,
+        }
+    }
+}
+
+/// 観測台へ渡す引数（観測台は `session` を受けないので外す）。
+fn without_session(pairs: &Pairs) -> Pairs {
+    pairs
+        .iter()
+        .filter(|(n, _)| n != "session")
+        .cloned()
+        .collect()
 }
 
 /// 画面の全部。
 pub struct App {
     lang: Lang,
+    view: View,
     /// 今の URL の引数。
     query: Pairs,
     usage: Remote<Usage>,
+    observatory: Remote<Observatory>,
     /// 額の内訳を開いたセッションの id。
     opened: Option<String>,
     /// いちばん後に読めた班の候補（読み直している間も、班の札を消さない）。
@@ -56,18 +100,20 @@ pub struct App {
 }
 
 impl App {
-    /// 言語 `lang` で、URL の引数 `search`（`?…`）の画面を開く。
-    pub fn new(lang: Lang, search: &str) -> Self {
+    /// 言語 `lang` で、URL の path と引数 `location`（`/observatory?…`。path を略して `?…` だけなら `/`）の画面を開く。
+    pub fn new(lang: Lang, location: &str) -> Self {
         let mut app = Self {
             lang,
+            view: View::Dashboard,
             query: Pairs::new(),
             usage: Remote::default(),
+            observatory: Remote::default(),
             opened: None,
             projects: Vec::new(),
             effects: Vec::new(),
             next_id: 0,
         };
-        app.moved(search);
+        app.moved(location);
         app
     }
 
@@ -83,20 +129,25 @@ impl App {
 
     /// 読みの答えを受ける。
     pub fn answered(&mut self, id: u64, answer: Result<Vec<u8>, Failure>) {
-        if self.usage.answered(id, &answer)
-            && let Some(usage) = self.usage.data()
-        {
-            self.projects = usage
-                .tally
-                .projects
-                .iter()
-                .map(|p| p.name.clone())
-                .collect();
+        let projects = if self.usage.answered(id, &answer) {
+            self.usage.data().map(|u| &u.tally.projects)
+        } else if self.observatory.answered(id, &answer) {
+            self.observatory.data().map(|o| &o.tally.projects)
+        } else {
+            None
+        };
+        if let Some(projects) = projects {
+            self.projects = projects.iter().map(|p| p.name.clone()).collect();
         }
     }
 
-    /// URL の引数が替わった（開いた・移った・ブラウザの戻ると進む）。
-    pub fn moved(&mut self, search: &str) {
+    /// URL の path と引数（`location`）が替わった（開いた・移った・ブラウザの戻ると進む）。
+    pub fn moved(&mut self, location: &str) {
+        let (path, search) = match location.find('?') {
+            Some(at) => location.split_at(at),
+            None => (location, ""),
+        };
+        self.view = View::of(if path.is_empty() { PATH } else { path });
         self.query = query::parse(search);
         self.reload();
     }
@@ -105,7 +156,12 @@ impl App {
     pub fn reload(&mut self) {
         let id = self.next_id;
         self.next_id += 1;
-        let fetch = self.usage.fetch(id, &query::url(API, &self.query));
+        let fetch = match self.view {
+            View::Dashboard => self.usage.fetch(id, &query::url(API, &self.query)),
+            View::Observatory => self
+                .observatory
+                .fetch(id, &query::url(obs::API, &self.query)),
+        };
         self.effects.push(Effect::Fetch(fetch));
     }
 
@@ -116,59 +172,97 @@ impl App {
 
     /// 画面の今の状態。
     pub fn status(&self) -> Status {
+        let (view, usage, load) = match self.view {
+            View::Observatory => (
+                "observatory",
+                self.observatory.state(),
+                match self.observatory.data().map(|o| &o.load) {
+                    Some(Section::Ready(_)) => "ready",
+                    Some(Section::Failed(_)) => "failed",
+                    None => "",
+                },
+            ),
+            View::Dashboard if self.session().is_some() => ("session", self.usage.state(), ""),
+            View::Dashboard => ("dashboard", self.usage.state(), ""),
+        };
         Status {
             state: "ready",
             lang: self.lang.id(),
-            view: if self.session().is_some() {
-                "session"
-            } else {
-                "dashboard"
-            },
-            usage: self.usage.state(),
+            view,
+            usage,
+            load,
         }
     }
 
-    /// 描く: 上の帯に製品の名と版と 3 つの見方の名、その下に夜の計器盤（セッションの画面なら、そのセッションだけの計器盤）。
-    /// 紙面（`/paper`）を押すと、今の URL の引数のまま紙面へ移る。観測台は、足すまで「準備中」で押せない。
+    /// 描く: 上の帯に製品の名と版と 3 つの見方の名、その下に今の見方（夜の計器盤（セッションの画面なら、そのセッションだけの
+    /// 計器盤）か観測台）。紙面（`/paper`）を押すと、今の URL の引数のまま紙面へ移る（server の頁を開く）。夜の計器盤と観測台の
+    /// 間は、引数のまま履歴に積んで移る（観測台へは `session` を外す）。
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set(self.lang);
         let mut asks = Vec::new();
+        let mut switch = None;
         Panel::top("bar").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(NAME).size(17.0));
                 let version = t_with("version", [("version", VERSION.into())]);
                 ui.label(RichText::new(version).small().color(theme::MUTE));
                 ui.separator();
-                // 今の見方。セッションの画面からは、押すと計器盤へ戻る。
-                let here = ui.add(Button::selectable(true, t("view-dashboard")));
-                if here.clicked() && self.session().is_some() {
-                    asks.push(Ask::Go(Pairs::new()));
+                let watching = self.view == View::Observatory;
+                // 夜の計器盤。セッションの画面からは、押すと計器盤へ戻る。観測台からは、引数のまま計器盤へ。
+                let dashboard = ui.add(Button::selectable(!watching, t("view-dashboard")));
+                if dashboard.clicked() {
+                    if watching {
+                        switch = Some((View::Dashboard, self.query.clone()));
+                    } else if self.session().is_some() {
+                        asks.push(Ask::Go(Pairs::new()));
+                    }
                 }
                 if ui.add(Button::selectable(false, t("view-paper"))).clicked() {
                     let url = query::url(PAPER, &self.query);
                     self.effects.push(Effect::Open(url));
                 }
-                let soon = t_with("view-soon", [("view", t("view-observatory").into())]);
-                ui.add_enabled(false, Button::new(soon));
+                let observatory = ui.add(Button::selectable(watching, t("view-observatory")));
+                if observatory.clicked() && !watching {
+                    switch = Some((View::Observatory, without_session(&self.query)));
+                }
             });
         });
         let mut reload = false;
         CentralPanel::default().show(ui, |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                dashboard::filters(
-                    ui,
-                    &self.query,
-                    self.usage.data(),
-                    &self.projects,
-                    &mut asks,
-                );
-                reload = remote(ui, &self.usage, |ui, usage| {
-                    dashboard::show(ui, usage, self.opened.as_deref(), &mut asks);
-                });
+                // 直に決めた期間（`from`・`to`）は、読めた答えの窓を札の横に出す。
+                let custom = match self.view {
+                    View::Dashboard => self
+                        .usage
+                        .data()
+                        .filter(|u| u.period.is_none())
+                        .map(|u| u.window),
+                    View::Observatory => self
+                        .observatory
+                        .data()
+                        .filter(|o| o.period.is_none())
+                        .map(|o| Window {
+                            from: o.window.from * 1000,
+                            to: o.window.to * 1000,
+                        }),
+                };
+                dashboard::filters(ui, &self.query, custom, &self.projects, &mut asks);
+                reload = match self.view {
+                    View::Dashboard => remote(ui, &self.usage, |ui, usage| {
+                        dashboard::show(ui, usage, self.opened.as_deref(), &mut asks);
+                    }),
+                    View::Observatory => remote(ui, &self.observatory, observatory::show),
+                };
             });
         });
         if reload {
             self.reload();
+        }
+        if let Some((view, pairs)) = switch {
+            // 引数が同じでも、見方が替われば履歴に積む。
+            self.view = view;
+            self.push(pairs);
+            return;
         }
         for ask in asks {
             self.ask(ask);
@@ -208,7 +302,13 @@ impl App {
             self.reload();
             return;
         }
-        let url = query::url(PATH, &pairs);
+        self.push(pairs);
+    }
+
+    /// 今の見方の path と引数 `pairs` の URL を履歴に積み、読む。
+    fn push(&mut self, mut pairs: Pairs) {
+        pairs.sort_by_key(|(name, _)| NAMES.iter().position(|n| n == name));
+        let url = query::url(self.view.path(), &pairs);
         self.query = pairs;
         self.opened = None;
         self.reload();

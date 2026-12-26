@@ -1,4 +1,4 @@
-//! 画面を配るパス: `/`（HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`と、紙面（`/paper`）の
+//! 画面を配るパス: `/`（HTML。観測台の `/observatory` も同じ HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`と、紙面（`/paper`）の
 //! style の `/paper.css`。
 //!
 //! 配る file は、binary に埋め込む。HTML・CSS（紙面の物も）・起こす script・tab の印は `web-src/` の物。`screen.js` と `screen_bg.wasm` は、
@@ -23,6 +23,9 @@ pub(crate) struct Asset {
     pub(crate) content_type: &'static str,
     pub(crate) body: &'static [u8],
 }
+
+/// 画面の入口の HTML（`/`。観測台の `/observatory` も同じ物を配る）の、[`ASSETS`] の中の番号。
+pub(crate) const INDEX: usize = 0;
 
 /// 配る file。
 pub(crate) const ASSETS: [Asset; 7] = [

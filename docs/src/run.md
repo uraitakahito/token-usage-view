@@ -12,14 +12,16 @@ Apple Container（`container` CLI）で、release の image を動かします�
 
 ## 設定
 
-設定は環境変数 2 つです。起きる時に 1 度読み、形が違えば、訳を出して起きません。空の値は、書かないのと同じです。
+設定は環境変数 3 つです。起きる時に 1 度読み、形が違えば、訳を出して起きません。空の値は、書かないのと同じです。
 
 | 名 | 中身 | 既定 |
 |---|---|---|
 | `TOKEN_USAGE_VIEW_LISTEN` | 待ち受ける所。port を `0` にすると、空いた port を OS が選び、起きた時の記録の行に出る | `127.0.0.1:8822`（image の中では `0.0.0.0:8822`。image の既定のままでよい） |
-| `TOKEN_USAGE_VIEW_CASTLIST_URL` | castlist の API の聞く先（AI の使用量の行）。`http://<host>:<port>` の形（host は英数字と `.`・`-`、port は 1〜65535。後ろの `/` 1 つは受ける。パス・`https://`・利用者の名は受けない）。画面が `/api/usage` を読むたびに聞く（`ListUsage` と `GetSession`。読むだけ） | `http://127.0.0.1:8802`（container の外で動かす時だけ届く） |
+| `TOKEN_USAGE_VIEW_CASTLIST_URL` | castlist の API の聞く先（AI の使用量の行）。`http://<host>:<port>` の形（host は英数字と `.`・`-`、port は 1〜65535。後ろの `/` 1 つは受ける。パス・`https://`・利用者の名は受けない）。画面が `/api/usage`・`/api/observatory` を読むたびに聞く（`ListUsage` と `GetSession`。読むだけ） | `http://127.0.0.1:8802`（container の外で動かす時だけ届く） |
+| `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 観測台の load を読む、host の負荷の Prometheus（machine-metrics）の HTTP API の聞く先。形は上と同じ。観測台が `/api/observatory` を読むたびに `GET /api/v1/query_range` で `node_load1{job="node"}` を聞く（読むだけ） | 無い（load を読まない。観測台の load の段に「設定されていません」の訳を出し、ほかの段は出す） |
 
-- container の中の `127.0.0.1` は container 自身で、host の port には届きません。container で動かす時は、呼ぶ先の container の名で `TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080` と書きます（既定の network では、Apple Container の DNS が domain `box` の名を答えます。domain の付かない名では届きません）。
+- container の中の `127.0.0.1` は container 自身で、host の port には届きません。container で動かす時は、呼ぶ先の container の名で `TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080`・`TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090`（container の中の Prometheus の口）と書きます（既定の network では、Apple Container の DNS が domain `box` の名を答えます。domain の付かない名では届きません）。
+- container の外（手元で試す時）から host の負荷の Prometheus を読むなら、host に出した口 `TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://127.0.0.1:8810` です。
 
 ## 起こす
 
@@ -27,12 +29,12 @@ Apple Container（`container` CLI）で、release の image を動かします�
 
 ```sh
 container image pull ghcr.io/uraitakahito/token-usage-view:latest
-container run -d --name token-usage-view -p 127.0.0.1:8822:8822 -m 200M -c 1 -e TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080 ghcr.io/uraitakahito/token-usage-view:latest
+container run -d --name token-usage-view -p 127.0.0.1:8822:8822 -m 200M -c 1 -e TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080 -e TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090 ghcr.io/uraitakahito/token-usage-view:latest
 ```
 
 `latest` は、いちばん新しい版（rc でない）を指す名で、版を出すたびに、release の workflow が終わった時に替わります。版を決めて起こすなら、`latest` を `v<version>`（例 `v0.1.0`）に替えて打ちます。起こした版は「確かめる」の 2 の `version` で見ます。
 
-- castlist より先に起こしてもかまいません（起きる時には聞きません。画面が読む時に聞き、聞けなかった所にだけ訳を出します）。
+- castlist・Prometheus より先に起こしてもかまいません（起きる時には聞きません。画面が読む時に聞き、聞けなかった所にだけ訳を出します）。
 
 > [!WARNING]
 > `-p` には必ず `127.0.0.1:` を書きます。`-p 8822:8822` と書くと LAN に開きます。
@@ -68,7 +70,7 @@ container start token-usage-view
    ```
 
 5. 新しい版で、「起こす」の `container run` を打ちます（3 で `v<version>` を取ったなら、末尾の `latest` も同じ字に替えます）。
-6. 「確かめる」の 1〜4 をします。2 の `version` が上げた版なら、上がっています。
+6. 「確かめる」の 1〜5 をします。2 の `version` が上げた版なら、上がっています。
 7. 開いたままのブラウザの画面を読み込み直します。
 
 ## 戻す
@@ -80,7 +82,8 @@ container start token-usage-view
 1. `container list` で `token-usage-view` が `running`。
 2. `curl -fsS http://127.0.0.1:8822/healthz` が `{"now":"…","status":"ok","version":"<version>","web":"built"}` の中身を返す（`version` が起こした版。**`web` が `built`**: 埋め込んだ画面が build した物。`placeholder` なら、画面の入っていない image）。これは token-usage-view 自身が生きているかで、castlist には聞きません。
 3. `lsof -nP -iTCP:8822 -sTCP:LISTEN` が `127.0.0.1:8822` だけを出す（`*:` で始まる行があれば LAN に開いている）。
-4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に夜の計器盤（期間と班の札・札 4 枚・額の移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080` です。
+4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に夜の計器盤（期間と班の札・札 4 枚・額の移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080 prometheus=http://machine-metrics.box:9090` です（Prometheus の設定が無ければ `prometheus=-`）。
+5. ブラウザで `http://127.0.0.1:8822/observatory` を開き、観測台の load の段に線が出る（「load を読めません」の訳が出れば、`TOKEN_USAGE_VIEW_PROMETHEUS_URL` と Prometheus の container を見る）。
 
 ## 決まり
 
@@ -96,7 +99,7 @@ ci/build-web.sh   # 画面を WebAssembly にして、サーバーが埋め込�
 TOKEN_USAGE_VIEW_LISTEN=127.0.0.1:18822 cargo run --bin token-usage-view-server
 ```
 
-ブラウザで `http://127.0.0.1:18822/` を開くと、画面が出ます（既定の聞く先は、動かしている castlist の port です。公開する写しを撮る時は、上の「決まり」のとおり偽の相手に向けます）。止めるのは Ctrl-C です。
+ブラウザで `http://127.0.0.1:18822/` を開くと、画面が出ます（既定の聞く先は、動かしている castlist の port です。公開する写しを撮る時は、上の「決まり」のとおり偽の相手に向けます。偽の相手は Prometheus の `query_range` にも答えるので、`TOKEN_USAGE_VIEW_PROMETHEUS_URL` も同じ所に向けます）。止めるのは Ctrl-C です。
 
 `ci/build-web.sh` を流さずに起こすと、画面の代わりの物が埋め込まれ、ブラウザには「画面を起こせません」の字が出ます。`/healthz` の `web` の欄で、どちらかが分かります（`built` か `placeholder`）。
 
@@ -108,5 +111,5 @@ curl -s http://127.0.0.1:18822/healthz
 起きた時の記録の行には、版・待ち受ける所・聞く先が出ます。
 
 ```text
-token-usage-view 0.1.0 listen=127.0.0.1:18822 castlist=http://127.0.0.1:8802
+token-usage-view 0.1.0 listen=127.0.0.1:18822 castlist=http://127.0.0.1:8802 prometheus=-
 ```

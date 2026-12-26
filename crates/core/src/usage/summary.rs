@@ -131,13 +131,13 @@ fn project<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
 }
 
 /// セッションの役割と課題（[`labels`] の決まり。`ListUsage` の行のセッションは種類が分からないので、種類では分けない）。
-fn role<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
+pub(crate) fn role<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
     let session = of.get(id)?;
     labels::role(&session.name, &session.labels)
 }
 
 /// 課題の Key の見せる綴り（大小をそろえた鍵ごとに 1 つ。ラベルから取った綴りを、名から読んだ綴りより先に使う）。
-fn spellings<'a>(of: &HashMap<&str, &'a Session>) -> HashMap<String, &'a str> {
+pub(crate) fn spellings<'a>(of: &HashMap<&str, &'a Session>) -> HashMap<String, &'a str> {
     let mut out: HashMap<String, (&'a str, bool)> = HashMap::new();
     let mut ids: Vec<&&str> = of.keys().collect();
     ids.sort();
@@ -155,7 +155,7 @@ fn spellings<'a>(of: &HashMap<&str, &'a Session>) -> HashMap<String, &'a str> {
         .collect()
 }
 
-fn subject<'a>(
+pub(crate) fn subject<'a>(
     of: &HashMap<&str, &'a Session>,
     spelled: &HashMap<String, &'a str>,
     id: &str,
@@ -240,7 +240,7 @@ pub fn tally(
 }
 
 /// 班の候補（期間の内の行のあるセッションの、ラベル `tpm.project` の path ごと。見せる名は [`labels::project_names`]）。
-fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session>) -> Vec<Choice> {
+pub(crate) fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session>) -> Vec<Choice> {
     let mut seen: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for row in rows.iter().filter(|row| window.contains(row.to_at)) {
         if let Some(path) = project(of, &row.session_id) {
@@ -458,6 +458,7 @@ mod tests {
     fn row(session: &str, to_at: &str, model: &str, cost: i64) -> Row {
         Row {
             session_id: session.to_owned(),
+            from_at: at(to_at),
             to_at: at(to_at),
             model: model.to_owned(),
             agent: None,

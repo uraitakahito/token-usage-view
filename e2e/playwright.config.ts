@@ -1,4 +1,4 @@
-// 画面のブラウザの試験の設定。castlist の代わり（stub.mjs）と、同じ commit の
+// 画面のブラウザの試験の設定。castlist と Prometheus の代わり（stub.mjs）と、同じ commit の
 // token-usage-view-server を、それぞれが自分で取った port（127.0.0.1:0）で起こして向ける。ほかのサービスは要らない。
 //   TOKEN_USAGE_VIEW_E2E_SERVER   起こす token-usage-view-server の binary（既定は ../target/debug/token-usage-view-server を cargo build してから）。
 //                                 画面を埋め込んだ物でなければならない（先に ci/build-web.sh を流す。tests/ready.setup.ts が /healthz で確かめる）
@@ -50,8 +50,8 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      // 代わりを読む token-usage-view（baseURL）。聞く先の port は、起こす時の shell が読む。
-      command: `export TOKEN_USAGE_VIEW_CASTLIST_URL="http://127.0.0.1:$TOKEN_USAGE_VIEW_E2E_STUB_PORT" && ${build}`,
+      // 代わりを読む token-usage-view（baseURL）。聞く先の port は、起こす時の shell が読む。castlist と Prometheus の代わりは同じ物。
+      command: `export TOKEN_USAGE_VIEW_CASTLIST_URL="http://127.0.0.1:$TOKEN_USAGE_VIEW_E2E_STUB_PORT" TOKEN_USAGE_VIEW_PROMETHEUS_URL="http://127.0.0.1:$TOKEN_USAGE_VIEW_E2E_STUB_PORT" && ${build}`,
       env: { TOKEN_USAGE_VIEW_LISTEN: '127.0.0.1:0' },
       wait: listening('token_usage_view_e2e_port'),
       // cargo build の分も待つ。

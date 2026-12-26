@@ -1,6 +1,6 @@
 # The screen's text in English. The Japanese text is in ../ja/main.ftl under the same keys (tests/locales.rs checks that
 # both files have the same keys and variables). The screen fills in the arguments ({ $name }). The server also reads this file for the paper (/paper). Keys starting with
-# upstream-, params-, period- and the keys session-unknown and internal-error are written by the server in its answers.
+# upstream-, params-, period- and the keys session-unknown, internal-error and load-unset are written by the server in its answers.
 
 # The header
 version = Version { $version }
@@ -9,7 +9,29 @@ version = Version { $version }
 view-dashboard = Night dashboard
 view-paper = Paper
 view-observatory = Observatory
-view-soon = { $view } (coming soon)
+
+# Observatory (/observatory)
+obs-about = Observatory chart (cost, tokens, load and { $sessions } sessions)
+obs-grain = Cost and tokens per { $bin }, load every { $step } (aligned on UTC boundaries)
+grain-seconds = { $n } s
+grain-minutes = { $n } min
+grain-hours = { $n } h
+obs-cost = Cost (per hour)
+obs-tokens = Tokens (per minute)
+obs-load = Load (1 min)
+obs-load-source = Host load from Prometheus (node_load1)
+obs-load-top = max { $load }
+obs-load-empty = No load points in this period
+obs-load-failed = Cannot read the load ({ $why })
+obs-sessions = Sessions (first row to last row)
+obs-more = Largest cost only; { $n } more sessions
+obs-rate-cost = { $cost }/h
+obs-rate-tokens = { $tokens }/min
+obs-at = Around { $time }
+obs-overlap = Overlapping sessions
+obs-overlap-none = No session was active at this time
+obs-hint = Move across the chart; every row points at the same time
+load-unset = No Prometheus address is set (TOKEN_USAGE_VIEW_PROMETHEUS_URL)
 
 # The filter row (period and team)
 filter-period = Period
