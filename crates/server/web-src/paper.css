@@ -250,11 +250,6 @@ th {
   white-space: nowrap;
 }
 
-/* 行の名（役割・課題・model・セッション）は、- の所で折らない。 */
-td:first-child {
-  white-space: nowrap;
-}
-
 .note {
   color: var(--mute);
   font-size: 13px;
