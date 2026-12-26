@@ -4,6 +4,10 @@
 
 ## 未公開
 
+## 0.2.0
+
+2 つ目の見方「紙面」を足した版です（2026-12-27）。
+
 - **紙面**（`/paper`）: 2 つ目の見方です。server が HTML と SVG で組む頁で（wasm も script も使いません）、字を選んで写せ、印刷できます。明るい紙の地に、大きな額の字（期間の合計）・トークンの内訳・額の流れ（model → 役割 → 課題 の帯の図）・役割ごと・課題ごと・model ごと・セッションごとの表を出します。引数は `/api/usage` と同じで、同じ答えから描くので、数は夜の計器盤と揃います。引数の誤りと castlist に聞けない時は、訳の頁を出します。言葉は `Accept-Language` で決めます（[画面](https://uraitakahito.github.io/token-usage-view/screen.html)）。
 - **上の帯**: 夜の計器盤の「紙面（準備中）」を外し、押すと今の引数のまま紙面へ移ります。紙面の帯からも、引数のまま夜の計器盤へ戻れます。観測台は準備中のままです。
 - **API**: `/api/usage` の答えの `tally` に `flows`（model・役割・課題の組ごとの額）を足しました。`GET /paper` を足しました（[画面が読む API](https://uraitakahito.github.io/token-usage-view/api.html)）。
