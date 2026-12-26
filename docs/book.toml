@@ -1,0 +1,14 @@
+# token-usage-view の本（mdBook）。作るのは `mdbook build docs`（CI の docs.yml も同じ）。
+[book]
+title = "token-usage-view"
+description = "AI のトークンの使用量と額を、castlist の API から読んで見せる画面"
+language = "ja"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+git-repository-url = "https://github.com/uraitakahito/token-usage-view"
+edit-url-template = "https://github.com/uraitakahito/token-usage-view/edit/main/docs/{path}"
+site-url = "/token-usage-view/"
