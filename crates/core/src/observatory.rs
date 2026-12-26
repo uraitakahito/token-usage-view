@@ -100,6 +100,18 @@ pub struct Bin {
     /// トークンの数（入力・cache の読みと書き・出力の計）。
     pub tokens: i64,
     pub requests: i64,
+    /// この束ねに行の在ったセッションと、その束ねの中の額とトークン（同じ行から足す。額の大きい順、同じなら id の順）。
+    /// 名・役割・課題は、答えの `sessions`（帯）を id で引く。
+    pub sessions: Vec<BinSession>,
+}
+
+/// 束ね 1 つの中の、セッション 1 つの額とトークン。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BinSession {
+    pub id: String,
+    pub cost: i64,
+    pub tokens: i64,
 }
 
 /// セッションの帯 1 つ。
@@ -183,7 +195,8 @@ pub fn tally(
     }
 }
 
-/// 期間を `bin` の束ねに分け（UNIX の秒の 0 からの `bin` の倍数を境に）、行を区間の終わりの時刻の束ねに足す。
+/// 期間を `bin` の束ねに分け（UNIX の秒の 0 からの `bin` の倍数を境に）、行を区間の終わりの時刻の束ねに足す。束ねの中の
+/// セッションごとの額とトークンも、同じ行から足す（行の無い束ねには、そのセッションを入れない）。
 fn bins(range: Range, bin: i64, rows: &[&Row]) -> Vec<Bin> {
     let bin = bin.max(1);
     let start = range.from.div_euclid(bin) * bin;
@@ -197,14 +210,32 @@ fn bins(range: Range, bin: i64, rows: &[&Row]) -> Vec<Bin> {
         });
         at += bin;
     }
+    let mut by_session: Vec<BTreeMap<&str, (i64, i64)>> = vec![BTreeMap::new(); out.len()];
     for row in rows {
         let index = (row.to_at.div_euclid(1000) - start).div_euclid(bin);
-        let Some(slot) = usize::try_from(index).ok().and_then(|i| out.get_mut(i)) else {
+        let Some(i) = usize::try_from(index).ok().filter(|i| *i < out.len()) else {
             continue;
         };
+        let slot = &mut out[i];
+        let tokens = row.tokens.total();
         slot.cost = slot.cost.saturating_add(row.cost);
-        slot.tokens = slot.tokens.saturating_add(row.tokens.total());
+        slot.tokens = slot.tokens.saturating_add(tokens);
         slot.requests = slot.requests.saturating_add(row.api_request_count);
+        let sum = by_session[i].entry(row.session_id.as_str()).or_default();
+        *sum = (sum.0.saturating_add(row.cost), sum.1.saturating_add(tokens));
+    }
+    for (slot, sums) in out.iter_mut().zip(by_session) {
+        slot.sessions = sums
+            .into_iter()
+            .map(|(id, (cost, tokens))| BinSession {
+                id: id.to_owned(),
+                cost,
+                tokens,
+            })
+            .collect();
+        // id の順（BTreeMap）のまま、額の大きい順に（安定な並べ替え）。
+        slot.sessions
+            .sort_by_key(|session| std::cmp::Reverse(session.cost));
     }
     out
 }
@@ -409,6 +440,40 @@ mod tests {
         assert_eq!(t.usage.iter().map(|b| b.cost).sum::<i64>(), 123);
         // 束ねの境は、どれも load の点（60 秒の倍数）。
         assert!(t.usage.iter().all(|b| b.from % 60 == 0 && b.to % 60 == 0));
+    }
+
+    #[test]
+    fn 束ねのセッションは_その束ねに行の在る物だけで_束ねの中の額の順() {
+        let window = window(Period::Day, at("2026-12-26T10:00:00Z"));
+        let rows = vec![
+            // a は 01:00 と 08:00 にだけ行が在る（帯は 01:00〜08:05 に掛かるが、04:00 の束ねには入らない）。
+            row("a", "2026-12-26T00:55:00Z", "2026-12-26T01:00:00Z", 1_000),
+            row("a", "2026-12-26T08:00:00Z", "2026-12-26T08:05:00Z", 5),
+            // 04:00〜04:10 の束ねには b と c。b は期間の全体では a より小さいが、この束ねでは c より大きい。
+            row("b", "2026-12-26T04:00:00Z", "2026-12-26T04:01:00Z", 30),
+            row("b", "2026-12-26T04:02:00Z", "2026-12-26T04:09:00Z", 20),
+            row("c", "2026-12-26T04:03:00Z", "2026-12-26T04:05:00Z", 40),
+            // 08:00〜08:10 の束ねでは a と c が同じ額（id の順）。
+            row("c", "2026-12-26T08:01:00Z", "2026-12-26T08:02:00Z", 5),
+        ];
+        let t = tally(window, 600, &rows, &[], None);
+        let find = |text: &str| {
+            let from = at(text) / 1000;
+            t.usage.iter().find(|b| b.from == from).unwrap()
+        };
+        let four = find("2026-12-26T04:00:00Z");
+        let ids: Vec<_> = four
+            .sessions
+            .iter()
+            .map(|s| (s.id.as_str(), s.cost, s.tokens))
+            .collect();
+        assert_eq!(ids, [("b", 50, 240), ("c", 40, 120)]);
+        assert_eq!(four.sessions.iter().map(|s| s.cost).sum::<i64>(), four.cost);
+        let eight = find("2026-12-26T08:00:00Z");
+        let ids: Vec<_> = eight.sessions.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["a", "c"]);
+        // 行の無い束ねには、だれも入らない（a の帯の途中の 06:00 も）。
+        assert!(find("2026-12-26T06:00:00Z").sessions.is_empty());
     }
 
     #[test]

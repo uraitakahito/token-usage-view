@@ -1,5 +1,6 @@
 //! 観測台（`/observatory`）: 額の移り・トークンの移り・host の load の線・セッションの帯を、上から同じ時間の軸で重ねる。右の板に、
-//! 指した時刻（図に重ねた所。重ねていなければ、行の在るいちばん後の束ね）の額・トークン・load と、その時刻に重なっていたセッション。
+//! 指した時刻（図に重ねた所。重ねていなければ、行の在るいちばん後の束ね）の額・トークン・load と、その時刻の束ねに行の在った
+//! セッション（束ねの中の額の大きい順と、その額）。
 //!
 //! - 時刻は、答え（`/api/observatory`）のとおり UNIX の秒。字にする時だけミリ秒にする。
 //! - 額は 1 時間あたり、トークンは 1 分あたりに直して描く（束ねの長さに依らない数にする。束ねは期間の初めと終わりで短い）。
@@ -8,7 +9,7 @@
 use egui::{Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, pos2, vec2};
 use token_usage_view_core::clock;
 use token_usage_view_core::number::{dollars, tokens};
-use token_usage_view_core::observatory::{Band, Bin, Load, Observatory};
+use token_usage_view_core::observatory::{Band, Bin, BinSession, Load, Observatory};
 use token_usage_view_core::section::Section;
 
 use crate::dashboard::{column, read_notes};
@@ -378,7 +379,7 @@ fn ticks(from: i64, to: i64) -> Vec<i64> {
     out
 }
 
-/// 右の板: 指した時刻の値と、重なっていたセッション。
+/// 右の板: 指した時刻の値と、その時刻の束ねに行の在ったセッション（束ねの中の額の順）。
 fn side(ui: &mut Ui, obs: &Observatory, pointed: Option<i64>) {
     // 重ねていなければ、行の在るいちばん後の束ねの真ん中（無ければ castlist が読み始めた時刻）。
     let latest = obs
@@ -431,33 +432,28 @@ fn side(ui: &mut Ui, obs: &Observatory, pointed: Option<i64>) {
     }
     ui.separator();
     heading(ui, t("obs-overlap"));
-    let mut overlap: Vec<&Band> = obs
-        .tally
-        .sessions
-        .iter()
-        .filter(|band| match bin {
-            // 右の板の値は束ねの物なので、束ねの間に行の在ったセッション。
-            Some(bin) => band.from < bin.to && bin.from <= band.to,
-            None => band.from <= at && at <= band.to,
-        })
-        .collect();
-    overlap.sort_by_key(|band| std::cmp::Reverse(band.cost));
+    // その束ねに行の在ったセッション（束ねの中の額の大きい順。答えの束ねのまま）と、束ねの中の額。名・役割・課題は帯から引く。
+    let overlap: &[BinSession] = bin.map_or(&[], |bin| &bin.sessions);
     if overlap.is_empty() {
         note(ui, t("obs-overlap-none"));
     }
-    for band in overlap.iter().take(10) {
+    for one in overlap.iter().take(10) {
+        let band = obs.tally.sessions.iter().find(|band| band.id == one.id);
         ui.horizontal(|ui| {
             let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-            ui.painter().circle_filled(
-                dot.center(),
-                4.0,
-                Role::named(band.role.as_deref()).color(),
-            );
-            let name = band.name.clone().unwrap_or_else(|| band.id.clone());
+            let role = band.and_then(|band| band.role.as_deref());
+            ui.painter()
+                .circle_filled(dot.center(), 4.0, Role::named(role).color());
+            let name = band
+                .and_then(|band| band.name.clone())
+                .unwrap_or_else(|| one.id.clone());
             ui.label(name);
-            if let Some(subject) = &band.subject {
+            if let Some(subject) = band.and_then(|band| band.subject.as_ref()) {
                 ui.label(RichText::new(subject).small().color(theme::MUTE));
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(dollars(one.cost));
+            });
         });
     }
     if overlap.len() > 10 {
@@ -495,6 +491,7 @@ mod tests {
             cost: 1_000_000,
             tokens: 6_000,
             requests: 1,
+            sessions: Vec::new(),
         };
         assert_eq!(cost_per_hour(&bin), 6_000_000);
         assert_eq!(tokens_per_minute(&bin), 600);

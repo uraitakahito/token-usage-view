@@ -28,8 +28,8 @@ obs-more = Largest cost only; { $n } more sessions
 obs-rate-cost = { $cost }/h
 obs-rate-tokens = { $tokens }/min
 obs-at = Around { $time }
-obs-overlap = Overlapping sessions
-obs-overlap-none = No session was active at this time
+obs-overlap = Sessions with rows in this bucket
+obs-overlap-none = No session has rows in this bucket
 obs-hint = Move across the chart; every row points at the same time
 load-unset = No Prometheus address is set (TOKEN_USAGE_VIEW_PROMETHEUS_URL)
 

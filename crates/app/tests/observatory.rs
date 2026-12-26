@@ -6,7 +6,7 @@ mod common;
 use common::{harness, opened};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use token_usage_view_app::{App, Effect, Failure, Lang, Status};
-use token_usage_view_core::observatory::{Band, Bin, Load, Observatory, Range, Tally};
+use token_usage_view_core::observatory::{Band, Bin, BinSession, Load, Observatory, Range, Tally};
 use token_usage_view_core::period::Period;
 use token_usage_view_core::section::Section;
 use token_usage_view_core::text::Text;
@@ -15,6 +15,14 @@ use token_usage_view_core::usage::summary::Choice;
 const SE1: &str = "019a0000-0000-7000-8000-000000000001";
 /// 2026-12-26 10:00（UTC）の秒。
 const TO: i64 = 1_798_279_200;
+
+fn bin_session(id: &str, cost: i64) -> BinSession {
+    BinSession {
+        id: id.into(),
+        cost,
+        tokens: cost / 10,
+    }
+}
 
 fn band(id: &str, name: &str, role: &str, from: i64, to: i64, cost: i64) -> Band {
     Band {
@@ -42,6 +50,12 @@ fn answer(load: Section<Load>) -> Observatory {
             cost: (i % 24) * 100_000,
             tokens: (i % 24) * 60_000,
             requests: i % 5,
+            // 終わりの束ね（18:00〜19:00）にだけ、束ねの中の額の大きい順に audit.1・ai-118-swe.1。
+            sessions: if i == 167 {
+                vec![bin_session("s-3", 2_000_000), bin_session(SE1, 300_000)]
+            } else {
+                Vec::new()
+            },
         })
         .collect();
     Observatory {
@@ -79,6 +93,15 @@ fn answer(load: Section<Load>) -> Observatory {
                 ),
                 // 指す時刻（18:30）より前に終わったが、同じ束ね（18:00〜19:00）の内に行が在る。
                 band("s-3", "audit.1", "auditor", TO - 3_600, TO - 3_000, 10_000),
+                // 期間の全体に掛かり額も大きいが、終わりの束ねに行が無い（右の板に出さない）。
+                band(
+                    "s-4",
+                    "director.1",
+                    "director",
+                    TO - 6 * 86_400,
+                    TO,
+                    50_000_000,
+                ),
             ],
         },
         load,
@@ -119,8 +142,8 @@ fn 観測台は_api_observatory_を読み_図と右の板を出す() {
     assert_eq!(chosen("夜の計器盤"), Some(egui::accesskit::Toggled::False));
     assert_eq!(chosen("7 日"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("ai"), Some(egui::accesskit::Toggled::True));
-    // 図（額・トークン・load・セッションの帯）と、右の板（castlist が読み始めた時刻のあたりの値と、重なっていたセッション）。
-    harness.get_by_label("観測台の図（額・トークン・load・セッション 3 個）");
+    // 図（額・トークン・load・セッションの帯）と、右の板（castlist が読み始めた時刻のあたりの値と、その束ねに行の在ったセッション）。
+    harness.get_by_label("観測台の図（額・トークン・load・セッション 4 個）");
     harness.get_by_label("額とトークンは 1 時間ごと・load は 10 分ごと（UTC の境で揃える）");
     harness.get_by_label("12-26 18:30 のあたり");
     harness.get_by_label("額（1 時間あたり）");
@@ -128,10 +151,18 @@ fn 観測台は_api_observatory_を読み_図と右の板を出す() {
     harness.get_by_label("load（1 分）");
     harness.get_by_label("$2.30/時");
     harness.get_by_label("23.0 K/分");
-    harness.get_by_label("重なっていたセッション");
-    harness.get_by_label("ai-118-swe.1");
-    harness.get_by_label("audit.1");
-    assert!(harness.query_by_label("tpm.1").is_none(), "重なっていない");
+    harness.get_by_label("この束ねに行の在ったセッション");
+    // 右の板のセッションは、その束ねに行の在った物だけを、束ねの中の額の大きい順に、その額と。
+    let audit = harness.get_by_label("audit.1").rect();
+    let swe = harness.get_by_label("ai-118-swe.1").rect();
+    assert!(audit.top() < swe.top(), "束ねの中の額の順");
+    harness.get_by_label("$2.00");
+    harness.get_by_label("$0.30");
+    assert!(harness.query_by_label("tpm.1").is_none(), "束ねに行が無い");
+    assert!(
+        harness.query_by_label("director.1").is_none(),
+        "帯は掛かるが束ねに行が無い"
+    );
 }
 
 #[test]
@@ -140,7 +171,7 @@ fn load_を読めなくても_ほかの節は出す() {
     let harness = opened(SEARCH, API, body(&answer(Section::Failed(why))));
     let status = harness.state().status();
     assert_eq!((status.usage, status.load), ("ready", "failed"));
-    harness.get_by_label("観測台の図（額・トークン・load・セッション 3 個）");
+    harness.get_by_label("観測台の図（額・トークン・load・セッション 4 個）");
     harness.get_by_label("$2.30/時");
     // load の値は出せない。
     harness.get_by_label("—");

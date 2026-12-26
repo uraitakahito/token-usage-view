@@ -6,7 +6,7 @@
 
 3 つ目の見方「観測台」を足します。
 
-- **観測台**（`/observatory`）: 夜の計器盤と同じ画面の 2 枚目です。額の移り（1 時間あたり）・トークンの移り（1 分あたり）・host の load（1 分）の線・セッションの帯（始まりから終わり）を、上から同じ時間の軸で重ねます。図の上で左右に動かすと、どの段も同じ時刻を指し、右の板にその時刻の額・トークン・load と、重なっていたセッションを出します。期間と班の札は夜の計器盤と同じです（[画面](https://uraitakahito.github.io/token-usage-view/screen.html)）。
+- **観測台**（`/observatory`）: 夜の計器盤と同じ画面の 2 枚目です。額の移り（1 時間あたり）・トークンの移り（1 分あたり）・host の load（1 分）の線・セッションの帯（始まりから終わり）を、上から同じ時間の軸で重ねます。図の上で左右に動かすと、どの段も同じ時刻を指し、右の板にその時刻の束ねの額・トークン・load と、その束ねに行の在ったセッション（束ねの中の額の大きい順と、その額）を出します。期間と班の札は夜の計器盤と同じです（[画面](https://uraitakahito.github.io/token-usage-view/screen.html)）。
 - **上の帯**: 観測台の「準備中」を外しました。夜の計器盤・紙面・観測台の間を、今の引数のまま行き来できます（観測台へは `session` を外します）。紙面の帯の観測台も link にしました。
 - **API**: `GET /api/observatory` を足しました（使用量を時刻で束ねた額とトークン・セッションの帯・load の点を 1 つの答えで。時刻は UTC の秒）。load を読めない時は、その節だけを訳にして 200 で返します（[画面が読む API](https://uraitakahito.github.io/token-usage-view/api.html)）。
 - **動かし方**: 設定 `TOKEN_USAGE_VIEW_PROMETHEUS_URL`（host の負荷の Prometheus の HTTP API の聞く先）を足しました。既定は無く、無ければ観測台の load の段に訳を出します。この版に上げる時は、`container run` に `-e TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090` を足します（[動かす](https://uraitakahito.github.io/token-usage-view/run.html)）。起きた時の記録の行に `prometheus=` を足しました。読む先（castlist）の要る版と image は変わりません。

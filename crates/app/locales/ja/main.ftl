@@ -27,8 +27,8 @@ obs-more = 額の大きい物だけ。ほか { $n } セッション
 obs-rate-cost = { $cost }/時
 obs-rate-tokens = { $tokens }/分
 obs-at = { $time } のあたり
-obs-overlap = 重なっていたセッション
-obs-overlap-none = この時刻に動いていたセッションはありません
+obs-overlap = この束ねに行の在ったセッション
+obs-overlap-none = この束ねに行の在ったセッションはありません
 obs-hint = 図の上で左右に動かすと、どの段も同じ時刻を指す
 load-unset = Prometheus の聞く先が設定されていません（TOKEN_USAGE_VIEW_PROMETHEUS_URL）
 
