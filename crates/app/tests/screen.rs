@@ -13,6 +13,9 @@ use token_usage_view_core::period::{HOUR, Period, Window};
 use token_usage_view_core::problem::Problem;
 use token_usage_view_core::section::Section;
 use token_usage_view_core::text::Text;
+use token_usage_view_core::usage::context::{
+    CompactWindow, Compaction, Context, Line as ContextLine, Peak,
+};
 use token_usage_view_core::usage::long::{Long, Model, Terms};
 use token_usage_view_core::usage::summary::{Choice, Group, Line, ModelCost, Span, Tally, Total};
 use token_usage_view_core::usage::{Costs, Parts, Previous, SessionHead, Tokens, Usage};
@@ -106,6 +109,24 @@ fn usage(session: Option<Section<SessionHead>>) -> Usage {
         read: 12,
         cut: None,
         project: None,
+        context: session.is_some().then(|| Context {
+            peaks: vec![
+                Peak {
+                    at: TO - 3 * HOUR,
+                    tokens: 90_000,
+                },
+                Peak {
+                    at: TO - 2 * HOUR,
+                    tokens: 150_000,
+                },
+            ],
+            line: Some(ContextLine {
+                model: "claude-haiku-5-5".into(),
+                tokens: 100_000,
+                terms: Some(Terms::Haiku),
+            }),
+            hours: vec![TO - 2 * HOUR],
+        }),
         session,
         previous,
         tally: Tally {
@@ -219,6 +240,8 @@ fn 上の帯に題と版と_3_つの見方を出し_今あるのは夜の計器�
 fn 計器盤は札と図と役割と表と割増を出す() {
     let harness = opened("", "/api/usage", body(&usage(None)));
     assert_eq!(harness.state().status().usage, "ready");
+    // 文脈の伸びの図は、セッションの画面だけ。
+    assert!(harness.query_by_label_contains("文脈の伸び").is_none());
     for label in [
         "額（24 時間）",
         "$27.19",
@@ -312,6 +335,14 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
         model: Some("claude-opus-5-5".into()),
         effort: Some("high".into()),
         cli: Some("claude".into()),
+        window: Some(CompactWindow {
+            tokens: 200_000,
+            set: true,
+        }),
+        compactions: vec![Compaction {
+            at: TO - 2 * HOUR + HOUR / 2,
+            tokens: Some((190_000, 12_000)),
+        }],
     };
     let search = format!("?session={SE1}");
     let url = format!("/api/usage?session={SE1}");
@@ -320,6 +351,14 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
     harness.get_by_label("セッション ai-118-swe.1");
     harness.get_by_label("model claude-opus-5-5 · effort high");
     harness.get_by_label("tpm.role: software-engineer");
+    // 文脈の伸びの図: いちばん大きい数と要約の回数、図、線の見方（窓の在るセッション）。
+    harness.get_by_label("いちばん大きい 150.0 K tokens・要約 1 回");
+    harness.get_by_label("文脈の伸びの図（いちばん大きい 150.0 K tokens）");
+    assert!(
+        harness
+            .query_by_label_contains("赤い線: 自動の圧縮の窓")
+            .is_some()
+    );
     // セッションの画面の既定の期間は 30 日。班の札は出さない。
     let chosen = |label: &str| harness.get_by_label(label).accesskit_node().toggled();
     assert_eq!(chosen("30 日"), Some(egui::accesskit::Toggled::True));
@@ -336,11 +375,19 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
 #[test]
 fn セッションの頭を読めなくても_行は出す() {
     let why = Section::Failed(Text::new("session-unknown"));
-    let mut app = App::new(Lang::Ja, "?session=nope");
-    common::answer_fetch(&mut app, "/api/usage?session=nope", body(&usage(Some(why))));
+    let mut app = App::new(Lang::Ja, &format!("?session={SE1}"));
+    let url = format!("/api/usage?session={SE1}");
+    common::answer_fetch(&mut app, &url, body(&usage(Some(why))));
     let harness = harness(app);
     harness.get_by_label(
         "セッションの名とラベルを読めません（castlist にそのセッションはありません）",
     );
     harness.get_by_label("$27.19");
+    // 文脈の伸びの図は行から描く。窓と要約は頭から読むので、無い。
+    harness.get_by_label("いちばん大きい 150.0 K tokens・要約 0 回");
+    assert!(
+        harness
+            .query_by_label_contains("赤い線: 自動の圧縮の窓")
+            .is_none()
+    );
 }

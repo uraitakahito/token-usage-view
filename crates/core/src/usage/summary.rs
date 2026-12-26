@@ -461,7 +461,8 @@ mod tests {
             row("c", "2026-12-25T08:00:00Z", "m", 50),
             row("b", "2026-12-24T09:00:00Z", "m", 7),
         ];
-        let before = previous(w);
+        // 今が時の境ちょうど（10:00）なので、すぐ前の同じ長さ。
+        let before = previous(w, at("2026-12-26T10:00:00Z"));
         assert_eq!(total(before, &rows, &sessions(), None).cost, 150);
         let ai = total(before, &rows, &sessions(), Some("ai"));
         assert_eq!((ai.cost, ai.sessions), (100, 1));

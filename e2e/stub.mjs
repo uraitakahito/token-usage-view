@@ -3,8 +3,10 @@
 //   GET /healthz                                           ok
 //   GET /api/usage?from=&to=&maxResults=&nextToken=&sessionId=
 //                                                          castlist の ListUsage: 作り物のセッション 8 つの行（窓が 3 日まで
-//                                                          なら 1 時間ごと、より長ければ 6 時間ごと）。ページは maxResults ごと
-//   GET /api/sessions/<id>                                 castlist の GetSession: 作り物のセッションの頭（無い id は 404）
+//                                                          なら 1 時間ごと、より長ければ 6 時間ごと。sessionId で絞った問い
+//                                                          は 1 時間ごと）。ページは maxResults ごと
+//   GET /api/sessions/<id>                                 castlist の GetSession: 作り物のセッションの頭と、要約（compacted）の
+//                                                          出来事（直近 31 日）。無い id は 404
 // 窓は token-usage-view が今の時刻から決めるので、行の時刻は、問いの引数（from・to）から作る。額は、時刻（時）から決まる数で
 // 作るので、同じ時の行は、いつ聞いても同じ（前の期間との差も出る）。
 //   STUB_LISTEN  待ち受ける所（既定は 127.0.0.1:0。取れた port を、起きた行 `listen=127.0.0.1:<port>` に出す）
@@ -24,6 +26,22 @@ const SESSIONS = [
   ['019a0000-0000-7000-8000-000000000007', 'audit.1', 'auditor', 'ai', null, 'claude-haiku-5-5', 'low', 60_000],
   ['019a0000-0000-7000-8000-000000000008', 'fk-12-swe.1', 'software-engineer', 'four-keys', 'FK-12', 'claude-sonnet-5-6', 'high', 110_000],
 ].map(([id, name, role, project, subject, model, effort, rate]) => ({ id, name, role, project, subject, model, effort, rate }));
+
+/** 自動の圧縮の窓のラベル（ai-118-swe.1 だけが渡す。ほかの Claude Code のセッションは既定の 400,000）。 */
+const COMPACT_WINDOW = { '019a0000-0000-7000-8000-000000000001': 200_000 };
+/** Claude Code のセッションの、要約の間（時）。会話は、要約から次の要約まで伸び、要約で縮む。 */
+const cycle = (s) => (COMPACT_WINDOW[s.id] ? 9 : 14);
+const claude = (s) => !s.model.startsWith('gpt');
+
+/** セッション `s` の、時 `hour` の、いちばん大きい total input tokens（要約の後から、窓の少し手前まで伸びる）。 */
+function peak(s, hour) {
+  if (s.model === 'claude-haiku-5-5') return 112_000;
+  const top = (COMPACT_WINDOW[s.id] ?? 400_000) * 0.9;
+  const length = claude(s) ? cycle(s) : 20;
+  const shift = Number(s.id.slice(-1));
+  const grown = ((hour + shift) % length) / (length - 1);
+  return Math.round(18_000 + (top - 18_000) * grown);
+}
 
 /** セッション `s` の、時 `hour`（UNIX の時の番号）の重み（昼に多く、夜に少ない形と、セッションごと・日ごとのずれ）。 */
 function weight(s, hour) {
@@ -48,7 +66,7 @@ function row(s, at, hours) {
     fromAt: stamp, toAt: stamp, apiRequestCount: requests,
     inputTokens: input, outputTokens: Math.round(input * 1.4), cacheReadTokens: input * 22,
     cacheWrite5mTokens: Math.round(input * 0.6), cacheWrite1hTokens: Math.round(input * 1.2),
-    webSearchRequests: 0, webFetchRequests: 0, costMicroUsd: cost, peakTotalInputTokens: 60_000 + (hour % 7) * 12_000,
+    webSearchRequests: 0, webFetchRequests: 0, costMicroUsd: cost, peakTotalInputTokens: peak(s, hour),
     buckets: [], sentAt: stamp, receivedAt: stamp, clockSkew: false, effort: s.effort,
   };
   // 額の内訳（和は額と合う）。偶数の時の行だけに付ける（内訳の無い行も混ぜる）。
@@ -67,14 +85,14 @@ function row(s, at, hours) {
       { bucket: 2, apiRequestCount: requests + 4, costMicroUsd: Math.round(cost * 0.6) },
       { bucket: 4, apiRequestCount: 1, costMicroUsd: Math.round(cost * 0.4) },
     ];
-    usage.peakTotalInputTokens = 112_000;
   }
   return usage;
 }
 
 /** 窓（from <= toAt < to）の行の全部（時刻の順）。 */
 function rows(from, to, sessionId) {
-  const step = to - from <= 3 * 24 * HOUR ? HOUR : 6 * HOUR;
+  // セッション 1 つの問い（セッションの画面）は、文脈の伸びの図が時ごとに続くよう、長い窓でも 1 時間ごと。
+  const step = sessionId || to - from <= 3 * 24 * HOUR ? HOUR : 6 * HOUR;
   const out = [];
   for (let at = Math.ceil(from / step) * step + 30 * 60_000; at < to; at += step) {
     for (const s of SESSIONS) {
@@ -92,6 +110,21 @@ const listed = (s) => ({ id: s.id, name: s.name, labels: labels(s), cli: s.model
 function labels(s) {
   const out = { 'tpm.role': s.role, 'tpm.project': s.project };
   if (s.subject) out['tpm.subject'] = s.subject;
+  return out;
+}
+
+/** セッション `s` の、直近 31 日の要約の出来事（要約の間ごと、時の 10 分過ぎ。Codex のセッションには無い）。 */
+function compactions(s) {
+  if (!claude(s) || s.model === 'claude-haiku-5-5') return [];
+  const now = Math.floor(Date.now() / HOUR);
+  const shift = Number(s.id.slice(-1));
+  const out = [];
+  for (let hour = now - 31 * 24; hour <= now; hour++) {
+    if ((hour + shift) % cycle(s) !== 0) continue;
+    const at = iso(hour * HOUR + 10 * 60_000);
+    const detail = { trigger: 'auto', preTokens: peak(s, hour - 1), postTokens: 16_000 };
+    out.push({ id: `e-${s.id.slice(-4)}-${hour}`, sessionId: s.id, type: 'compacted', detail, sentAt: at, receivedAt: at, clockSkew: false });
+  }
   return out;
 }
 
@@ -113,7 +146,8 @@ function session(s) {
   const at = iso(Date.now() - 3 * 24 * HOUR);
   return {
     id: s.id, name: s.name, kind: 'ai', issuer: 'tpm', sentAt: at, receivedAt: at, clockSkew: false,
-    labels: labels(s), bindings: [], currentBindings: [], events: [], settings: [],
+    labels: COMPACT_WINDOW[s.id] ? { ...labels(s), 'tpm.compact-window': String(COMPACT_WINDOW[s.id]) } : labels(s),
+    bindings: [], currentBindings: [], events: compactions(s), settings: [],
     currentSettings: { sessionId: s.id, model: s.model, effort: s.effort, source: 'requested', sentAt: at, receivedAt: at, clockSkew: false },
     linksIn: [], linksOut: [], state: { presence: 'open', present: true, inferred: false },
     asOf: iso(Date.now()), cli: listed(s).cli,

@@ -7,6 +7,7 @@ use token_usage_view_core::number::{count, dollars, percent, tokens};
 use token_usage_view_core::period::{DAY, Period};
 use token_usage_view_core::query::{self, Pairs};
 use token_usage_view_core::section::Section;
+use token_usage_view_core::usage::context::Context;
 use token_usage_view_core::usage::long::{Long, Terms};
 use token_usage_view_core::usage::summary::{Group, Line, Total};
 use token_usage_view_core::usage::{Costs, Cut, SessionHead, Tokens, Usage};
@@ -113,6 +114,10 @@ pub fn show(ui: &mut Ui, usage: &Usage, opened: Option<&str>, asks: &mut Vec<Ask
     let width = ui.available_width();
     cards(ui, usage, width);
     ui.add_space(12.0);
+    if let Some(context) = &usage.context {
+        column(ui, width, |ui| grown(ui, context, usage.session.as_ref()));
+        ui.add_space(12.0);
+    }
     let gap = ui.spacing().item_spacing.x;
     let left = (width * 0.64).floor();
     ui.horizontal_top(|ui| {
@@ -386,6 +391,47 @@ fn costs(ui: &mut Ui, usage: &Usage) {
         &usage.tally.spans,
         200.0,
     );
+}
+
+/// 文脈の伸び（セッションの画面だけ）。窓と要約の時刻は頭（`GetSession`）から読むので、頭を引けなければ描かない。
+fn grown(ui: &mut Ui, context: &Context, head: Option<&Section<SessionHead>>) {
+    heading(ui, t("context-title"));
+    let Some(largest) = context.peaks.iter().map(|peak| peak.tokens).max() else {
+        note(ui, t("context-empty"));
+        return;
+    };
+    let head = match head {
+        Some(Section::Ready(head)) => Some(head),
+        _ => None,
+    };
+    let compactions = head.map_or(&[][..], |head| &head.compactions);
+    let window = head.and_then(|head| head.window);
+    ui.label(t_with(
+        "context-largest",
+        [
+            ("tokens", tokens(largest).into()),
+            (
+                "count",
+                count(i64::try_from(compactions.len()).unwrap_or(i64::MAX)).into(),
+            ),
+        ],
+    ));
+    chart::context(
+        ui,
+        &chart::Context {
+            peaks: &context.peaks,
+            compactions,
+            window,
+            line: context.line.as_ref(),
+            hours: &context.hours,
+        },
+        180.0,
+    );
+    if window.is_some() {
+        note(ui, t("context-keys"));
+    } else {
+        note(ui, t("context-keys-unwindowed"));
+    }
 }
 
 /// 役割の名（無ければ「無し」）。

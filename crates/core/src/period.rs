@@ -2,7 +2,7 @@
 //!
 //! - 計器盤の期間は 3 つ（[`Period`]。24 時間・7 日・30 日）。期間の終わりは、今の時刻を時の境に切り上げた時刻（[`window`]）。
 //! - 引数 `from`・`to` で、期間を直に決めることもできる（[`custom`]。[`MAX_DAYS`] 日まで。castlist の ListUsage の上限）。
-//! - 前の同じ長さの期間（[`previous`]）は、期間のすぐ前。
+//! - 前の期間（[`previous`]）は、期間のすぐ前の同じ長さを、今の期間の過ぎた分だけで切った物（まだ来ていない時間を比べない）。
 //! - 図の刻み（[`step`]）は、3 日までは 1 時間、それより長ければ 1 日（日本の日の境）。
 use serde::{Deserialize, Serialize};
 
@@ -104,11 +104,15 @@ pub fn custom(from: i64, to: i64) -> Result<Window, Misfit> {
     Ok(Window { from, to })
 }
 
-/// 前の同じ長さの期間。
-pub fn previous(window: Window) -> Window {
+/// 前の期間: 期間の長さだけ前へずらし、今の期間の過ぎた所（始まりから `now` まで）と同じだけで切る。今の期間の終わりは
+/// 時の境に切り上げた時刻なので、まだ来ていない時間を含む。前の期間を丸ごと比べると、差が時の初めほど小さく出る。
+/// 過ぎ切った期間（`now >= to`）は、すぐ前の同じ長さ。始まる前の期間（`now <= from`）は、長さ 0。
+pub fn previous(window: Window, now: i64) -> Window {
+    let length = window.length();
+    let end = now.clamp(window.from, window.to);
     Window {
-        from: window.from - window.length(),
-        to: window.from,
+        from: window.from - length,
+        to: end - length,
     }
 }
 
@@ -151,7 +155,7 @@ mod tests {
         assert_eq!(Period::parse("1y"), None);
         let w = Window { from: 100, to: 300 };
         assert_eq!(
-            previous(w),
+            previous(w, 300),
             Window {
                 from: -100,
                 to: 100
@@ -185,5 +189,23 @@ mod tests {
                 to: MAX_DAYS * DAY
             })
         );
+    }
+
+    #[test]
+    fn 前の期間は今の期間の過ぎた分だけで切る() {
+        // 時の途中（10:05）。今の期間は 11:00 までだが、過ぎたのは 10:05 まで。
+        let now = at("2026-12-26T10:05:00Z");
+        let w = window(Period::Day, now);
+        let before = previous(w, now);
+        assert_eq!(before.from, at("2026-12-24T11:00:00Z"));
+        assert_eq!(before.to, at("2026-12-25T10:05:00Z"));
+        // 過ぎ切った期間は、すぐ前の同じ長さ。
+        let past = custom(at("2026-12-01T00:00:00Z"), at("2026-12-08T00:00:00Z")).unwrap();
+        let before = previous(past, now);
+        assert_eq!(before.from, at("2026-11-24T00:00:00Z"));
+        assert_eq!(before.to, at("2026-12-01T00:00:00Z"));
+        // 始まる前の期間は、長さ 0。
+        let ahead = custom(at("2026-12-27T00:00:00Z"), at("2026-12-28T00:00:00Z")).unwrap();
+        assert_eq!(previous(ahead, now).length(), 0);
     }
 }

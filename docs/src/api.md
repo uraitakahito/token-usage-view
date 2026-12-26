@@ -17,9 +17,9 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 | `period` | 期間の長さ: `24h`・`7d`・`30d`。期間の終わりは、今を時の境に切り上げた時刻 | `24h`（`session` を付けた時は `30d`） |
 | `from`・`to` | 期間を直に決める（RFC 3339 の時刻。2 つとも付ける。`from <= toAt < to`。31 日まで）。`period` とは重ねない | 無い |
 | `project` | 班（セッションのラベル `tpm.project` の値）で絞る。castlist には渡さず、引いた行を server が絞る（絞っても班の候補は減らない） | 無い（みな） |
-| `session` | castlist のセッションの id。そのセッションの行だけ（castlist の `ListUsage` の `sessionId`）を読み、頭（名・ラベル・model・effort・CLI）を castlist の `GetSession` で引く | 無い（計器盤） |
+| `session` | castlist のセッションの id（小文字の UUID。castlist の定義の `SessionId` の形。違えば castlist に聞かずに 400）。そのセッションの行だけ（castlist の `ListUsage` の `sessionId`）を読み、頭（名・ラベル・model・effort・CLI・自動の圧縮の窓・要約の時刻）を castlist の `GetSession` で引く | 無い（計器盤） |
 
-- 計器盤（`session` の無い時）は、前の同じ長さの期間（期間のすぐ前）の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面では聞かない。
+- 計器盤（`session` の無い時）は、前の期間の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間は、期間の長さだけ前へずらし、今の期間の過ぎた所と同じだけで切る（始まり = 期間の始まり − 長さ、終わり = 今 − 長さ。期間の終わりは時の境に切り上げた時刻で、まだ来ていない時間を含むため。過ぎ切った期間を `from`・`to` で決めた時は、すぐ前の同じ長さ）。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面では聞かない。
 - セッションの頭を引けなくても（castlist に無い id は訳 `session-unknown`）、行は返す。
 - 期間の行を聞けなければ、下の「誤りの答え」（503 `Unavailable`。castlist が引数を断れば 400 `ValidationException`）。
 
@@ -35,7 +35,8 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   "cut": null,
   "project": null,
   "session": null,
-  "previous": {"state": "ready", "data": {"window": {"from": 1798110000000, "to": 1798196400000}, "total": {…}, "cut": null}},
+  "previous": {"state": "ready", "data": {"window": {"from": 1798110000000, "to": 1798195920000}, "total": {…}, "cut": null}},
+  "context": null,
   "tally": {
     "projects": [{"name": "ai", "sessions": 5}],
     "total": {"sessions": 8, "requests": 335, "cost": 19060000, "tokens": {"input": …, "cacheRead": …, "cacheWrite5m": …, "cacheWrite1h": …, "output": …}},
@@ -53,7 +54,12 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 - 時刻は UNIX のミリ秒、額は 100 万分の 1 ドル、トークンは数。
 - `period` は、`from`・`to` で直に決めた時は `null`。`step` は図の刻みの長さ（3 日までは 1 時間、より長ければ 1 日。1 日の刻みは日本の日の 0 時に揃え、初めと終わりの刻みは期間で切る）。
 - `read` は読んだ行の数（班で絞る前）、`cut` は途中で止めた訳（`rows` 行が多すぎた・`time` 時間内に読み切れなかった。止めれば数は小さめ）。
-- `session` は、セッションの画面の時だけ `{"state": "ready", "data": {"id", "name", "labels": [[鍵, 値], …], "model", "effort", "cli"}}` か `{"state": "failed", "data": <訳>}`。
+- `session` は、セッションの画面の時だけ `{"state": "ready", "data": {"id", "name", "labels": [[鍵, 値], …], "model", "effort", "cli", "window", "compactions"}}` か `{"state": "failed", "data": <訳>}`。
+  - `window`: 自動の圧縮の窓 `{"tokens", "set"}`。Claude Code（`cli` が `claude`）のセッションだけ。ラベル `tpm.compact-window`（トークンの数）が在れば `set` が `true`、無い・読めなければ既定の 400,000 の推し（`set` が `false`）。
+  - `compactions`: 期間の内の要約（castlist の出来事 `compacted`）`[{"at", "tokens": [前, 後] | null}]`（時刻の順）。前と後のトークンの数は、出来事の詳しい記録の `preTokens`・`postTokens`。
+- `context` は、セッションの画面の時だけ、文脈の伸びの図の分 `{"peaks": [{"at", "tokens"}], "line": {"model", "tokens", "terms"} | null, "hours": [時刻]}`（計器盤では `null`）。
+  - `peaks`: 時ごとの、main の API リクエスト（subagent の行は数えない）のいちばん大きい total input tokens（castlist の行の `peakTotalInputTokens`。`at` は時の初め。行の無い時は入れない）。
+  - `line`: 長い入力の割増の境（境の在る model の行が在る時。行の `longThresholdTokens` を表の値より先に）。`hours`: 割増のリクエストの在った時。
 - `tally`（期間の内で、班で絞った行。期間は行の `toAt` で決める）:
   - `total`: 行のあるセッションの数・リクエストの数・額・トークンの内訳（入力・cache の読み・cache の書き 5 分と 1 時間・出力）。cache の読みの割合は、画面が `cacheRead ÷（input + cacheRead + cacheWrite5m + cacheWrite1h）` で出す。
   - `costs`: 額の内訳。castlist の行の額の内訳の 5 つの欄（`inputCostMicroUsd` ほか。任意の欄）が 5 つとも在る行は `parts` に足し、無い行の額は `unsplit` に入れる（`parts` の和と `unsplit` で `cost`）。
@@ -71,6 +77,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 | `params-unknown` | 知らない名の引数 |
 | `params-once` | 同じ名の引数が 2 つ |
 | `params-period` | `period` が `24h`・`7d`・`30d` のどれでもない |
+| `params-session` | `session` が castlist のセッションの id（小文字の UUID）の形でない |
 | `params-time` | `from`・`to` が RFC 3339 の時刻でない |
 | `params-window` | `from` と `to` の片方だけ・`period` と重ねた |
 | `period-not-after` | `to` が `from` より後でない |

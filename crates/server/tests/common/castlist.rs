@@ -53,13 +53,29 @@ pub fn page(rows: Vec<Value>, sessions: Vec<Value>, next: Option<&str>) -> Value
     page
 }
 
-/// GetSession の答え（要る欄だけ）。
-pub fn session(id: &str) -> Value {
+/// 出来事 1 つ。
+fn event(id: &str, kind: &str, at: &str, detail: Value) -> Value {
+    json!({"id": id, "type": kind, "detail": detail, "sentAt": at, "receivedAt": at, "clockSkew": false})
+}
+
+/// GetSession の答え（要る欄だけ）。自動の圧縮の窓のラベルは 200,000。出来事は、要約（`compacted`）が 2 つ（`recent` の時刻と、
+/// 期間より前の 2026-01-01）と、入った（`entered`）が 1 つ。
+pub fn session(id: &str, recent: &str) -> Value {
     let at = "2026-11-24T00:00:00Z";
+    let events = [
+        event("e-1", "entered", at, json!({})),
+        event(
+            "e-2",
+            "compacted",
+            recent,
+            json!({"preTokens": 190_000, "postTokens": 12_000, "trigger": "auto"}),
+        ),
+        event("e-3", "compacted", "2026-01-01T00:00:00Z", json!({})),
+    ];
     json!({
         "id": id, "name": "se.1", "kind": "ai", "issuer": "tpm", "sentAt": at, "receivedAt": at, "clockSkew": false,
-        "labels": {"tpm.subject": "AI-118", "tpm.role": "software-engineer"},
-        "bindings": [], "currentBindings": [], "events": [], "settings": [],
+        "labels": {"tpm.subject": "AI-118", "tpm.role": "software-engineer", "tpm.compact-window": "200000"},
+        "bindings": [], "currentBindings": [], "events": events, "settings": [],
         "currentSettings": {"sessionId": id, "model": "claude-opus-5-5", "effort": "high", "source": "requested",
             "sentAt": at, "receivedAt": at, "clockSkew": false},
         "linksIn": [], "linksOut": [],

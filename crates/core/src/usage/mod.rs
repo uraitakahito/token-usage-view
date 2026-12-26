@@ -3,7 +3,9 @@
 //! - [`Row`]・[`Session`] は、castlist の `ListUsage` の行と、行に出てきたセッション（server が castlist の型から写す。芯は呼ぶ側の
 //!   crate に依らない）。
 //! - [`summary`]: 全体・model ごとの額の移り・役割ごと・課題ごと・セッションごと。[`long`]: 長い入力の割増。
+//!   [`context`]: セッションの画面の、文脈の伸びの図。
 //! - どれも純な計算（HTTP・時計・file に触れない。今の時刻は、呼ぶ側が渡す）。
+pub mod context;
 pub mod long;
 pub mod summary;
 
@@ -23,6 +25,16 @@ pub const PATH: &str = "/";
 pub const PROJECT: &str = "tpm.project";
 pub const ROLE: &str = "tpm.role";
 pub const SUBJECT: &str = "tpm.subject";
+
+/// castlist のセッションの id の形か（castlist の定義の `SessionId`: 小文字の 16 進の UUID。8-4-4-4-12 字）。
+pub fn is_session_id(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 36
+        && bytes.iter().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => *b == b'-',
+            _ => b.is_ascii_digit() || (b'a'..=b'f').contains(b),
+        })
+}
 
 /// 行を読むのを、途中で止めた訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,9 +202,13 @@ pub struct SessionHead {
     pub effort: Option<String>,
     /// セッションを動かす CLI の名。
     pub cli: Option<String>,
+    /// 自動の圧縮の窓（Claude Code のセッションだけ。[`context::compact_window`]）。
+    pub window: Option<context::CompactWindow>,
+    /// 期間の内の要約（圧縮）の時刻（castlist の出来事 `compacted`。時刻の順）。
+    pub compactions: Vec<context::Compaction>,
 }
 
-/// 前の同じ長さの期間の全体。
+/// 前の期間（[`crate::period::previous`]）の全体。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Previous {
@@ -221,7 +237,30 @@ pub struct Usage {
     pub project: Option<String>,
     /// セッションの画面なら、その頭（castlist に聞けなければ訳）。計器盤なら無い。
     pub session: Option<Section<SessionHead>>,
-    /// 前の同じ長さの期間（セッションの画面には無い）。
+    /// 前の期間（セッションの画面には無い）。
     pub previous: Option<Section<Previous>>,
     pub tally: summary::Tally,
+    /// 文脈の伸びの図の、行から作る分（セッションの画面だけ）。
+    pub context: Option<context::Context>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_session_id;
+
+    #[test]
+    fn セッションの_id_は小文字の_uuid_だけ() {
+        assert!(is_session_id("019a0000-0000-7000-8000-00000000000f"));
+        for odd in [
+            "019A0000-0000-7000-8000-00000000000F",
+            "s-none",
+            "019a0000000070008000000000000001",
+            "019a0000-0000-7000-8000-00000000000",
+            "019a0000-0000-7000-8000-00000000000g",
+            "019a0000_0000-7000-8000-000000000001",
+            "",
+        ] {
+            assert!(!is_session_id(odd), "{odd}");
+        }
+    }
 }

@@ -79,6 +79,19 @@ session-model = model { $model } · effort { $effort }
 cli = CLI { $cli }
 session-unread = Cannot read the session's name and labels ({ $why })
 
+# Context growth (session view)
+context-title = Context growth (largest total input tokens per hour)
+context-largest = Largest { $tokens } tokens · { $count } compactions
+context-about = Context growth chart (largest { $tokens } tokens)
+context-empty = No main API requests in this period
+context-window = Auto-compact window { $tokens }
+context-window-default = Auto-compact window { $tokens } (default, assumed)
+context-line = Long-input threshold { $tokens } ({ $model })
+context-keys = Blue line: largest total input tokens per hour (thick red where long-input requests happened) · Dashed vertical: compaction · Red line: auto-compact window · Yellow dashes: long-input threshold
+context-keys-unwindowed = Blue line: largest total input tokens per hour (thick red where long-input requests happened) · Dashed vertical: compaction · Yellow dashes: long-input threshold (only Claude Code sessions have an auto-compact window)
+context-compacted = Compacted { $before } → { $after } tokens
+context-compacted-plain = Compacted
+
 # Long input premium
 long-title = Long input premium
 long-empty = No rows for models with a premium
@@ -107,6 +120,7 @@ params-unknown = Unknown argument { $name } (accepted: { $known })
 params-once = Give the argument { $name } only once
 params-time = The argument { $name } is an RFC 3339 time
 params-period = The argument period is one of { $known }
+params-session = The argument session { $id } is not a castlist session id (a lowercase UUID)
 params-window = Choose the period by period, or by both from and to (not both ways)
 period-not-after = to must be after from
 period-too-long = The period is at most { $days } days

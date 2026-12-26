@@ -4,12 +4,14 @@
 //! - 期間は `period`（既定 `24h`。セッションの画面は既定 `30d`）か、`from` と `to`（RFC 3339。2 つとも。31 日まで）。
 //!   2 つの決め方は重ねない。
 //! - 班（`project`）は castlist に渡さず、引いた行をここで絞る（絞っても班の候補が減らないように）。
-//! - 計器盤は、前の同じ長さの期間の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
+//! - 計器盤は、前の期間（[`period::previous`]。今の期間の過ぎた分と同じだけ）の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
 //! - セッションの画面（`session`）は、そのセッションの行（castlist の `ListUsage` の `sessionId`）と、セッションの頭
-//!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。
+//!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。頭からは自動の圧縮の窓（ラベルと CLI）と
+//!   期間の内の要約の時刻（出来事）を、行からは文脈の伸びの図の分（[`context`]）を作る。
 //! - 期間の行を引けなければ、誤りの答え（[`crate::errors::Refusal`]）。答えは控えない（聞かれるたびに聞き直す）。
 use std::sync::Arc;
 
+use aws_smithy_types::{Document, Number};
 use axum::Json;
 use axum::extract::State;
 use axum::http::Uri;
@@ -19,6 +21,7 @@ use token_usage_view_core::clock;
 use token_usage_view_core::period::{self, MAX_DAYS, Misfit, Period, Window};
 use token_usage_view_core::section::Section;
 use token_usage_view_core::text::Text;
+use token_usage_view_core::usage::context::{self, Compaction, Context};
 use token_usage_view_core::usage::summary::{self, Tally};
 use token_usage_view_core::usage::{
     Bucket, LongCount, Parts, Previous, Row, Session, SessionHead, Tokens, Usage,
@@ -38,11 +41,11 @@ pub async fn usage(
 ) -> Result<Json<Usage>, Refusal> {
     let params = Params::read(&uri, &NAMES)?;
     let project = params.one("project").map(str::to_owned);
-    let session = params.one("session").map(str::to_owned);
+    let session = params.session("session")?.map(str::to_owned);
     let now = clock::millis(OffsetDateTime::now_utc());
     let (window, period) = choose(&params, now, session.is_some())?;
     let castlist = &upstreams.castlist;
-    let before = period::previous(window);
+    let before = period::previous(window, now);
     let previous = async {
         match session {
             Some(_) => None,
@@ -72,7 +75,7 @@ pub async fn usage(
         )
     });
     let head = head.map(|head| {
-        Section::from(head.map(heading).map_err(|e| match e {
+        Section::from(head.map(|out| heading(out, window)).map_err(|e| match e {
             SessionFailure::NotFound => Text::new("session-unknown"),
             SessionFailure::Failed(e) => e.refusal(castlist.name).why,
         }))
@@ -81,11 +84,18 @@ pub async fn usage(
     let (as_of, read, cut) = (millis(rows.as_of), rows.rows.len(), rows.cut);
     // 行は 5 万まで在りうるので、ほかの要求を待たせない糸でまとめる。
     let wanted = project.clone();
-    let tally = tokio::task::spawn_blocking(move || -> Tally {
+    let one = session.is_some();
+    let tally = tokio::task::spawn_blocking(move || -> (Tally, Option<Context>) {
         let (rows, sessions) = convert(&rows);
-        summary::tally(window, step, &rows, &sessions, wanted.as_deref())
+        let tally = summary::tally(window, step, &rows, &sessions, wanted.as_deref());
+        // セッションの画面だけ。行はそのセッションの物（castlist が絞った）なので、期間の内の行をみな使う。
+        let context = one.then(|| {
+            let inside: Vec<&Row> = rows.iter().filter(|r| window.contains(r.to_at)).collect();
+            context::context(&inside)
+        });
+        (tally, context)
     });
-    let tally = tally.await.map_err(|e| {
+    let (tally, context) = tally.await.map_err(|e| {
         // release の build は panic で process ごと止まるので、ここに来るのは手元と試験だけ。
         tracing::error!(error = %e, "使用量をまとめられない");
         Refusal::internal()
@@ -101,6 +111,7 @@ pub async fn usage(
         session: head,
         previous,
         tally,
+        context,
     }))
 }
 
@@ -210,16 +221,42 @@ fn row(row: &castlist_client::types::Usage) -> Row {
 }
 
 /// セッションの画面の頭。
-fn heading(out: GetSessionOutput) -> SessionHead {
+fn heading(out: GetSessionOutput, window: Window) -> SessionHead {
     let mut labels: Vec<(String, String)> = out.labels.into_iter().collect();
     labels.sort();
     let settings = out.current_settings;
+    let mut compactions: Vec<Compaction> = out
+        .events
+        .iter()
+        .filter(|event| event.r#type == context::COMPACTED)
+        .map(|event| Compaction {
+            at: millis(event.received_at),
+            tokens: count(&event.detail, "preTokens").zip(count(&event.detail, "postTokens")),
+        })
+        .filter(|compaction| window.contains(compaction.at))
+        .collect();
+    compactions.sort_by_key(|compaction| compaction.at);
     SessionHead {
+        window: context::compact_window(out.cli.as_deref(), &labels),
         id: out.id,
         name: out.name,
         labels,
         model: settings.as_ref().map(|s| s.model.clone()),
         effort: settings.map(|s| s.effort),
         cli: out.cli,
+        compactions,
+    }
+}
+
+/// 出来事の詳しい記録（JSON の物）の、名 `name` の数（無い・数でなければ無い）。
+fn count(detail: &Document, name: &str) -> Option<i64> {
+    let Document::Object(map) = detail else {
+        return None;
+    };
+    match map.get(name)? {
+        Document::Number(Number::PosInt(n)) => i64::try_from(*n).ok(),
+        Document::Number(Number::NegInt(n)) => Some(*n),
+        Document::Number(Number::Float(n)) if n.fract() == 0.0 => Some(*n as i64),
+        _ => None,
     }
 }

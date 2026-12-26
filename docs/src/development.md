@@ -48,8 +48,8 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 
 `e2e/` は、画面を本物のブラウザ（Playwright の Chromium）で開く試験です。偽の castlist（`e2e/stub.mjs`）と、同じ commit の `token-usage-view-server` を、それぞれ `127.0.0.1:0` で起こし、起きた行の `listen=` から port を読んで向けます（`e2e/playwright.config.ts`）。Node の版は `e2e/.node-version`、依存は `e2e/pnpm-lock.yaml` のとおりで、公開から 2 日たっていない版は入れません（`e2e/pnpm-workspace.yaml`）。
 
-- 見る物: 開くと console の誤りと CSP の違反が無く、画面が起き（`data-state` が `ready`）、題が `token-usage-view`・ブラウザの言葉が `data-lang` に出る・`/healthz` の `web` が `built`。夜の計器盤（`/`・`/?period=7d&project=ai`）とセッションの画面（`/?session=<id>`）は、画面が読んだ `/api/usage` の答えと、`data-view`（`dashboard`・`session`）・`data-usage`（`loading`・`ready`・`failed`）を見ます。知らない引数は 400 で、`data-usage` が `failed`。画面は canvas 1 枚なので、`document.body` の `data-` の欄を読みます。
-- `stub.mjs` は、castlist の `ListUsage`（作り物のセッション 8 つの行。窓が 3 日までなら 1 時間ごと、より長ければ 6 時間ごと。`maxResults` ごとにページを分ける・`sessionId` で絞る）と `GetSession`（無い id は 404 `NotFound`）に、定義の形で答えます（`/healthz` にも答える）。行の時刻は問いの窓から作り、額は時刻から決まるので、前の期間との差も出ます。
+- 見る物: 開くと console の誤りと CSP の違反が無く、画面が起き（`data-state` が `ready`）、題が `token-usage-view`・ブラウザの言葉が `data-lang` に出る・`/healthz` の `web` が `built`。夜の計器盤（`/`・`/?period=7d&project=ai`）とセッションの画面（`/?session=<id>`）は、画面が読んだ `/api/usage` の答えと、`data-view`（`dashboard`・`session`）・`data-usage`（`loading`・`ready`・`failed`）を見ます。セッションの画面は、自動の圧縮の窓・要約の時刻・文脈の伸びの図の分も見ます。知らない引数と、形の違うセッションの id は 400 で、`data-usage` が `failed`。画面は canvas 1 枚なので、`document.body` の `data-` の欄を読みます。
+- `stub.mjs` は、castlist の `ListUsage`（作り物のセッション 8 つの行。窓が 3 日までなら 1 時間ごと、より長ければ 6 時間ごと。`sessionId` で絞った問いは 1 時間ごと。`maxResults` ごとにページを分ける。最大の total input tokens は要約から要約まで伸びる）と `GetSession`（直近 31 日の要約の出来事。ai-118-swe.1 だけが自動の圧縮の窓のラベル（200,000）を持つ。無い id は 404 `NotFound`）に、定義の形で答えます（`/healthz` にも答える）。行の時刻は問いの窓から作り、額は時刻から決まるので、前の期間との差も出ます。
 - 公開の文書・README・PR に載せる写しは、e2e の作り物の相手（`e2e/stub.mjs`）から撮る。本物の相手の repo の名を写さない。
 - 起こす server は、既定では `cargo build` してから `target/debug/token-usage-view-server` を使います。`TOKEN_USAGE_VIEW_E2E_SERVER` で binary を、`TOKEN_USAGE_VIEW_E2E_CHANNEL` で入っているブラウザ（`chrome` など）を指せます。Chromium は `pnpm exec playwright install --only-shell chromium` で入れます。
 

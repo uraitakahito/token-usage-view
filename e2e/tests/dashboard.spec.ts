@@ -30,8 +30,13 @@ for (const { url, asked, view, period } of [
       expect(json.session).toMatchObject({ state: 'ready', data: { id: SESSION, name: 'ai-118-swe.1' } });
       expect(json.previous).toBeNull();
       expect(json.tally.sessions.map((s: any) => s.id)).toEqual([SESSION]);
+      // 文脈の伸びの図: 窓はラベルの 200,000、要約は期間の内の物、時ごとの最大は行から。
+      expect(json.session.data.window).toEqual({ tokens: 200000, set: true });
+      expect(json.session.data.compactions.length).toBeGreaterThan(0);
+      expect(json.context.peaks.length).toBeGreaterThan(0);
     } else {
       expect(json.previous.state).toBe('ready');
+      expect(json.context).toBeNull();
       expect(json.tally.projects.map((p: any) => p.name)).toEqual(expect.arrayContaining(['ai', 'web-capture', 'four-keys']));
     }
     await expect(body(page)).toHaveAttribute('data-usage', 'ready');
@@ -42,6 +47,15 @@ for (const { url, asked, view, period } of [
     expect(problems).toEqual([]);
   });
 }
+
+test('セッションの id が小文字の UUID でなければ、castlist に聞かずに断る', async ({ page }) => {
+  const answer = page.waitForResponse((r) => new URL(r.url()).pathname === API);
+  await openReady(page, '/?session=ai-118-swe.1');
+  const refused = await answer;
+  expect(refused.status()).toBe(400);
+  expect((await refused.json()).why).toEqual({ key: 'params-session', values: { id: 'ai-118-swe.1' } });
+  await expect(body(page)).toHaveAttribute('data-usage', 'failed');
+});
 
 test('知らない引数は、server が断り、画面はその訳を出す', async ({ page }) => {
   const answer = page.waitForResponse((r) => new URL(r.url()).pathname === API);

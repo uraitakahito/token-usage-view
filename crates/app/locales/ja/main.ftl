@@ -78,6 +78,19 @@ session-model = model { $model } · effort { $effort }
 cli = CLI { $cli }
 session-unread = セッションの名とラベルを読めません（{ $why }）
 
+# 文脈の伸び（セッションの画面）
+context-title = 文脈の伸び（時ごとの、いちばん大きい total input tokens）
+context-largest = いちばん大きい { $tokens } tokens・要約 { $count } 回
+context-about = 文脈の伸びの図（いちばん大きい { $tokens } tokens）
+context-empty = 期間に、main の API リクエストが無い
+context-window = 自動の圧縮の窓 { $tokens }
+context-window-default = 自動の圧縮の窓 { $tokens }（既定の推し）
+context-line = 割増の境 { $tokens }（{ $model }）
+context-keys = 青い線: 時ごとのいちばん大きい total input tokens（赤く太い所は、割増のリクエストの在った時）・縦の破線: 要約・赤い線: 自動の圧縮の窓・黄の破線: 長い入力の割増の境
+context-keys-unwindowed = 青い線: 時ごとのいちばん大きい total input tokens（赤く太い所は、割増のリクエストの在った時）・縦の破線: 要約・黄の破線: 長い入力の割増の境（自動の圧縮の窓は Claude Code のセッションだけ）
+context-compacted = 要約 { $before } → { $after } tokens
+context-compacted-plain = 要約
+
 # 長い入力の割増
 long-title = 長い入力の割増
 long-empty = 割増のかかる model の行はありません
@@ -106,6 +119,7 @@ params-unknown = 知らない引数 { $name }（受けるのは { $known }）
 params-once = 引数 { $name } は 1 つだけ
 params-time = 引数 { $name } は RFC 3339 の時刻
 params-period = 引数 period は { $known } のどれか
+params-session = 引数 session の { $id } は、castlist のセッションの id（小文字の UUID）の形でない
 params-window = 期間は period か、from と to の 2 つで決める（重ねない）
 period-not-after = to は from より後にする
 period-too-long = 期間は { $days } 日まで

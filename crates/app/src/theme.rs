@@ -20,6 +20,8 @@ pub const ACCENT: Color32 = Color32::from_rgb(86, 168, 255);
 pub const BAD: Color32 = Color32::from_rgb(242, 140, 134);
 /// 減った額。
 pub const GOOD: Color32 = Color32::from_rgb(110, 207, 160);
+/// 気を付ける物（長い入力の割増の境）。
+pub const WARN: Color32 = Color32::from_rgb(236, 196, 92);
 /// 盤の中の節の地（上の帯より暗く、地より明るい）。
 pub const BOX: Color32 = Color32::from_rgb(17, 20, 27);
 
@@ -90,6 +92,7 @@ mod tests {
                 ("accent", ACCENT),
                 ("bad", BAD),
                 ("good", GOOD),
+                ("warn", WARN),
             ] {
                 let ratio = contrast(ink, ground);
                 assert!(ratio >= 4.5, "{name} と {ground:?}: {ratio:.2}");

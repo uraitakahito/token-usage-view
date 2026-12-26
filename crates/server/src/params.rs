@@ -6,6 +6,7 @@ use axum::http::{StatusCode, Uri};
 use token_usage_view_core::clock;
 use token_usage_view_core::query::{self, Pairs};
 use token_usage_view_core::text::Text;
+use token_usage_view_core::usage;
 
 use crate::errors::Refusal;
 
@@ -52,6 +53,17 @@ impl Params {
             .map(|text| {
                 clock::parse(text)
                     .ok_or_else(|| invalid(Text::new("params-time").with("name", name)))
+            })
+            .transpose()
+    }
+
+    /// castlist のセッションの id の引数（[`usage::is_session_id`]。小文字の UUID）。形の違う id は、castlist に聞かずに断る。
+    pub fn session(&self, name: &str) -> Result<Option<&str>, Refusal> {
+        self.one(name)
+            .map(|id| {
+                usage::is_session_id(id)
+                    .then_some(id)
+                    .ok_or_else(|| invalid(Text::new("params-session").with("id", id)))
             })
             .transpose()
     }

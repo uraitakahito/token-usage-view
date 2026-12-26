@@ -17,6 +17,7 @@ use token_usage_view_core::query::{self, one};
 use token_usage_view_core::section::Section;
 use token_usage_view_core::text::Text;
 use token_usage_view_core::usage::Usage;
+use token_usage_view_core::usage::context::CompactWindow;
 
 const PATH: &str = "/api/usage";
 
@@ -56,7 +57,8 @@ fn session_route() -> Router {
         "/api/sessions/{id}",
         route(|Path(id): Path<String>| async move {
             if id == SE1 {
-                json(StatusCode::OK, &session(&id).to_string())
+                let recent = iso(now() - 2 * HOUR);
+                json(StatusCode::OK, &session(&id, &recent).to_string())
             } else {
                 refusal(StatusCode::NOT_FOUND, "NotFound", "無い")
             }
@@ -100,8 +102,14 @@ async fn 計器盤は_今と前の期間を聞いて_まとめて返す() {
         panic!("前の期間: {:?}", answer.previous);
     };
     assert_eq!(previous.total.cost, 1_500);
-    assert_eq!(previous.window.to, answer.window.from);
-    assert_eq!(answer.session, None);
+    // 前の期間は、1 日前から、今の期間の過ぎた所（今）と同じだけ（まだ来ていない時間を比べない）。
+    assert_eq!(previous.window.from, answer.window.from - DAY);
+    let elapsed = previous.window.to + DAY;
+    assert!(
+        answer.window.to - HOUR <= elapsed && elapsed <= now(),
+        "{previous:?}"
+    );
+    assert_eq!((&answer.session, &answer.context), (&None, &None));
     // 今の窓と前の窓を、1 度ずつ聞く。どれも Host は 127.0.0.1。
     let mut asked = asked(&castlist, "/api/usage");
     asked.sort();
@@ -177,7 +185,26 @@ async fn セッションの画面は_そのセッションの行と頭を聞き_
     );
     // ラベルは鍵の順。
     let keys: Vec<_> = head.labels.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["tpm.role", "tpm.subject"]);
+    assert_eq!(keys, ["tpm.compact-window", "tpm.role", "tpm.subject"]);
+    // 自動の圧縮の窓はラベルから。要約は期間の内の物だけ（2026-01-01 の物は入れない）で、前と後のトークンの数を読む。
+    assert_eq!(
+        head.window,
+        Some(CompactWindow {
+            tokens: 200_000,
+            set: true
+        })
+    );
+    assert_eq!(head.compactions.len(), 1, "{:?}", head.compactions);
+    assert_eq!(head.compactions[0].tokens, Some((190_000, 12_000)));
+    assert!(answer.window.contains(head.compactions[0].at));
+    // 文脈の伸びの図の分は、そのセッションの main の行の時ごとの最大（行は窓の終わりの 1 時間前に 1 つ）。
+    let context = answer
+        .context
+        .as_ref()
+        .expect("セッションの画面には図の分が在る");
+    let peaks: Vec<_> = context.peaks.iter().map(|p| (p.at, p.tokens)).collect();
+    assert_eq!(peaks, [(answer.window.to - HOUR, 50_000)]);
+    assert_eq!((&context.line, context.hours.len()), (&None, 0));
     let asked = asked(&castlist, "/api/usage");
     assert_eq!(asked.len(), 1);
     assert_eq!(one(&asked[0], "sessionId"), Some(SE1));
@@ -186,7 +213,11 @@ async fn セッションの画面は_そのセッションの行と頭を聞き_
 #[tokio::test]
 async fn 無いセッションは_頭だけを訳にして_行は返す() {
     let castlist = live().await;
-    let answer: Usage = read(&app_on(&castlist.url()), "/api/usage?session=s-none").await;
+    let answer: Usage = read(
+        &app_on(&castlist.url()),
+        "/api/usage?session=019a0000-0000-7000-8000-0000000000ff",
+    )
+    .await;
     assert_eq!(
         answer.session,
         Some(Section::Failed(Text::new("session-unknown")))
@@ -242,6 +273,15 @@ async fn 引数の誤りは_400_で_castlist_に聞かない() {
         (
             "/api/usage?from=2026-11-01T00:00:00Z&to=2026-12-03T00:00:00Z",
             Text::new("period-too-long").with("days", 31),
+        ),
+        // castlist のセッションの id は、小文字の UUID だけ。
+        (
+            "/api/usage?session=s-none",
+            Text::new("params-session").with("id", "s-none"),
+        ),
+        (
+            "/api/usage?session=019A0000-0000-7000-8000-000000000001",
+            Text::new("params-session").with("id", "019A0000-0000-7000-8000-000000000001"),
         ),
     ] {
         let (status, headers, body) = send(&app, get(path)).await;
@@ -302,7 +342,11 @@ async fn ページをたどり_セッションはページをまたいで_1_度�
         }),
     );
     let castlist = Fake::start(paged).await;
-    let answer: Usage = read(&app_on(&castlist.url()), "/api/usage?session=x").await;
+    let answer: Usage = read(
+        &app_on(&castlist.url()),
+        &format!("/api/usage?session={SE1}"),
+    )
+    .await;
     assert_eq!((answer.read, answer.tally.total.cost), (2, 300));
     assert_eq!(answer.tally.sessions[0].name.as_deref(), Some("se.1"));
 }
