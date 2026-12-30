@@ -10,12 +10,12 @@ view-paper = レポート
 view-observatory = 負荷との比較
 
 # 「負荷との比較」（/observatory）
-obs-about = 負荷との比較の図（額・トークン・load・セッション { $sessions } 個）
-obs-grain = 額とトークンは { $bin }ごと・load は { $step }ごと（UTC の境で揃える）
+obs-about = 負荷との比較の図（コスト・トークン・load・セッション { $sessions } 個）
+obs-grain = コストとトークンは { $bin }ごと・load は { $step }ごと（UTC の境で揃える）
 grain-seconds = { $n } 秒
 grain-minutes = { $n } 分
 grain-hours = { $n } 時間
-obs-cost = 額（1 時間あたり）
+obs-cost = コスト（1 時間あたり）
 obs-tokens = トークン（1 分あたり）
 obs-load = load（1 分）
 obs-load-source = host の負荷の Prometheus（node_load1）
@@ -23,7 +23,7 @@ obs-load-top = 最大 { $load }
 obs-load-empty = この期間に load の点はありません
 obs-load-failed = load を読めません（{ $why }）
 obs-sessions = セッション（行の始まりから終わり）
-obs-more = 額の大きい物だけ。ほか { $n } セッション
+obs-more = コストの高い物だけ。ほか { $n } セッション
 obs-rate-cost = { $cost }/時
 obs-rate-tokens = { $tokens }/分
 obs-at = { $time } のあたり
@@ -52,7 +52,7 @@ cut-time = 時間内に読み切れず、{ $read } 行で止めました（数�
 previous-cut = 前の期間は途中までしか読めていません（差は大きめに出ます）
 
 # 札
-card-cost = 額（{ $period }）
+card-cost = コスト（{ $period }）
 card-tokens = トークン
 card-cache = cache 読みの割合
 card-cache-tokens = { $tokens } トークン
@@ -63,8 +63,8 @@ change-points = 前より { $change } pt
 change-none = 前の期間は 0
 change-unread = 前の期間を読めません
 
-# 額の移り
-chart-title = 額の移り（model は明暗と斜線で分ける・{ $step }）
+# コストの移り
+chart-title = コストの移り（model は明暗と斜線で分ける・{ $step }）
 step-hour = 1 時間
 step-day = 1 日
 chart-empty = この期間に行はありません
@@ -76,14 +76,14 @@ model-other = ほか
 # 役割・課題・セッション
 roles-title = 役割ごと
 subjects-title = 課題ごと
-sessions-title = セッションごと（押すと額の内訳）
+sessions-title = セッションごと（押すとコストの内訳）
 none = （無し）
 more-rows = ほか { $n } 件
 col-session = セッション
 col-subject = 課題
 col-model = model · effort
 col-tokens = 入力 / cache 読み / cache 書き / 出力
-col-cost = 額
+col-cost = コスト
 token-input = 入力
 token-cache-read = cache 読み
 token-cache-write = cache 書き
@@ -133,7 +133,7 @@ long-unknown = 割増の分からない model: { $models }
 paper-summary = { $tokens } トークン · { $sessions } セッション · { $requests } リクエスト
 paper-breakdown = トークンの内訳
 paper-share = { $value }（{ $share }）
-paper-flow-title = 額の流れ: model → 役割 → 課題
+paper-flow-title = コストの流れ: model → 役割 → 課題
 paper-models-title = model ごと
 paper-sessions-title = セッションごと
 paper-col-role = 役割

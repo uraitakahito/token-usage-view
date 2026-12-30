@@ -5,7 +5,7 @@ import { body, collectProblems } from './helpers';
 
 const ARGS = 'period=7d&project=ai';
 
-test(`レポートの帯から /observatory?${ARGS} へ移ると、/api/observatory を読んで額・トークン・load・セッションを出す（console の誤りと CSP の違反は 0）`, async ({
+test(`レポートの帯から /observatory?${ARGS} へ移ると、/api/observatory を読んでコスト・トークン・load・セッションを出す（console の誤りと CSP の違反は 0）`, async ({
   page,
 }) => {
   const problems = collectProblems(page);
@@ -21,7 +21,7 @@ test(`レポートの帯から /observatory?${ARGS} へ移ると、/api/observat
   await expect(body(page)).toHaveAttribute('data-usage', 'ready');
   await expect(body(page)).toHaveAttribute('data-load', 'ready');
   const json = await (await answer).json();
-  // 7 日: load は 10 分ごと、額とトークンは 1 時間ごと。時刻は UTC の秒で、束ねの境はどれも load の点に重なる。
+  // 7 日: load は 10 分ごと、コストとトークンは 1 時間ごと。時刻は UTC の秒で、束ねの境はどれも load の点に重なる。
   expect(json.period).toBe('7d');
   expect(json.project).toBe('ai');
   expect([json.step, json.bin]).toEqual([600, 3600]);

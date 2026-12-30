@@ -1,9 +1,9 @@
-//! レポートの額の流れの図（model → 役割 → 課題 の帯の図）。答えの `tally.flows` から描く inline の SVG。
+//! レポートのコストの流れの図（model → 役割 → 課題 の帯の図）。答えの `tally.flows` から描く inline の SVG。
 //!
-//! - 列は 3 つ（model・役割・課題）。節（列の中の箱）は額の大きい順に縦に積み、高さは額に比べる（3 つの列で同じ縮尺）。
-//!   model は額の移りの図と同じ束ね（`tally.models`。5 つまで、ほかは「ほか」）、役割は [`ROLES`] 個・課題は [`SUBJECTS`] 個まで
+//! - 列は 3 つ（model・役割・課題）。節（列の中の箱）はコストの高い順に縦に積み、高さはコストに比べる（3 つの列で同じ縮尺）。
+//!   model はコストの移りの図と同じ束ね（`tally.models`。5 つまで、ほかは「ほか」）、役割は [`ROLES`] 個・課題は [`SUBJECTS`] 個まで
 //!   （`tally.roles`・`tally.subjects` の並びの頭。ほかは「ほか」に束ねる。読めない役割・課題は「（無し）」）。
-//! - 帯は節と節を結ぶ 3 次の曲線の面で、太さは額。節の中では、相手の節の並びの順に積む。帯ごとに `<title>`（重ねると出る字）を付ける。
+//! - 帯は節と節を結ぶ 3 次の曲線の面で、太さはコスト。節の中では、相手の節の並びの順に積む。帯ごとに `<title>`（重ねると出る字）を付ける。
 //! - 色と線は CSS（`/paper.css`）の class で決める（`style` 属性は書かない）。script は使わない（重ねて光らせるのは CSS の `:hover`）。
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -61,14 +61,14 @@ fn picker(names: Vec<Option<&str>>, keep: usize) -> impl Fn(Option<&str>) -> Nod
     }
 }
 
-/// 列ごとの節と額、段（model → 役割・役割 → 課題）ごとの帯の額。
+/// 列ごとの節とコスト、段（model → 役割・役割 → 課題）ごとの帯のコスト。
 struct Layout {
     columns: [BTreeMap<Node, i64>; 3],
     links: [BTreeMap<(Node, Node), i64>; 2],
 }
 
 fn layout(tally: &Tally) -> Layout {
-    // model は、額の移りの図と同じ束ね（名の在る物が 5 つまで。「ほか」は名が無い）。
+    // model は、コストの移りの図と同じ束ね（名の在る物が 5 つまで。「ほか」は名が無い）。
     let models: Vec<Option<&str>> = tally
         .models
         .iter()
@@ -117,7 +117,7 @@ struct Placed {
     into: f64,
 }
 
-/// 額の流れの図（額が 0 なら `None`）。
+/// コストの流れの図（コストが 0 なら `None`）。
 pub fn figure(tally: &Tally, words: Words) -> Option<String> {
     let Layout { columns, links } = layout(tally);
     let total: i64 = columns[0].values().sum();
@@ -238,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn 列ごとの額の和は_みな全体の額で_並びの外の名は_ほかに束ねる() {
+    fn 列ごとのコストの和は_みな全体のコストで_並びの外の名は_ほかに束ねる() {
         let mut tally = Tally {
             models: vec![ModelCost {
                 name: Some("opus".into()),
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn 額が_0_なら図を描かない() {
+    fn コストが_0_なら図を描かない() {
         assert!(figure(&Tally::default(), Words { lang: Lang::Ja }).is_none());
     }
 }

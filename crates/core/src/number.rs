@@ -1,4 +1,4 @@
-//! 数の字（どの言語でも同じ形）。額は 100 万分の 1 ドルで受ける。
+//! 数の字（どの言語でも同じ形）。コストは 100 万分の 1 ドルで受ける。
 
 /// 3 桁ごとに区切る（`12,345`）。
 pub fn count(n: i64) -> String {
@@ -16,7 +16,7 @@ pub fn count(n: i64) -> String {
     out
 }
 
-/// 額をドルの小数 2 桁にする（`$1,234.56`。四捨五入）。
+/// コストをドルの小数 2 桁にする（`$1,234.56`。四捨五入）。
 pub fn dollars(micro: i64) -> String {
     let cents = micro.max(0).saturating_add(5_000) / 10_000;
     format!("${}.{:02}", count(cents / 100), cents % 100)
@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 数は_3_桁ごとに区切り_額は小数_2_桁に丸める() {
+    fn 数は_3_桁ごとに区切り_コストは小数_2_桁に丸める() {
         assert_eq!(count(0), "0");
         assert_eq!(count(999), "999");
         assert_eq!(count(1_000), "1,000");

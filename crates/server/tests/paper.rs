@@ -19,7 +19,7 @@ use token_usage_view_core::usage::Usage;
 /// 過ぎ切った 1 日（今の時刻に依らない）。
 const WINDOW: &str = "from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z";
 
-/// 問いの窓の終わりの 1 時間前に、SE1（$10.00。額の内訳つき）と SE2（$5.00）の行を置く答え。
+/// 問いの窓の終わりの 1 時間前に、SE1（$10.00。コストの内訳つき）と SE2（$5.00）の行を置く答え。
 fn answer(raw: Option<String>) -> Value {
     let pairs = query::parse(&raw.unwrap_or_default());
     let to = parse(one(&pairs, "to").unwrap()).unwrap();
@@ -71,7 +71,7 @@ fn html_headers(headers: &HeaderMap, body: &str) {
     );
 }
 
-/// 大きな額の字の `data-micro-usd`（100 万分の 1 ドル）。
+/// 大きな字のコストの `data-micro-usd`（100 万分の 1 ドル）。
 fn hero(body: &str) -> i64 {
     let (_, rest) = body
         .split_once(r#"data-micro-usd=""#)
@@ -80,7 +80,7 @@ fn hero(body: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn レポートの額は_api_usage_と同じ答えから描き_数が揃う() {
+async fn レポートのコストは_api_usage_と同じ答えから描き_数が揃う() {
     let castlist = live().await;
     let app = app_on(&castlist.url());
     let usage: Usage = read(&app, &format!("/api/usage?{WINDOW}")).await;
@@ -96,7 +96,7 @@ async fn レポートの額は_api_usage_と同じ答えから描き_数が揃�
         body.contains(&format!(">{}</h1>", dollars(total))),
         "{body}"
     );
-    // 表の額は、答えの役割ごと・課題ごと・セッションごと・model ごとの額。
+    // 表のコストは、答えの役割ごと・課題ごと・セッションごと・model ごとのコスト。
     let tally = &usage.tally;
     let costs = tally
         .roles
@@ -109,10 +109,10 @@ async fn レポートの額は_api_usage_と同じ答えから描き_数が揃�
         let cell = format!(r#"<td class="num">{}</td>"#, dollars(cost));
         assert!(body.contains(&cell), "{cell}");
     }
-    // 額の流れの図は、役割と課題の節の名と額を、選べる字で持つ。
+    // コストの流れの図は、役割と課題の節の名とコストを、選べる字で持つ。
     assert!(body.contains(">software-engineer $10.00</text>"), "{body}");
     assert!(body.contains(">tpm $5.00</text>"), "{body}");
-    assert!(body.contains("額の流れ: model → 役割 → 課題"));
+    assert!(body.contains("コストの流れ: model → 役割 → 課題"));
     // 上の帯の link は、引数を引き継ぐ（「負荷との比較」も）。
     let carried = WINDOW.replace('&', "&amp;");
     assert!(

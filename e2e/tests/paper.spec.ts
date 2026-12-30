@@ -5,7 +5,7 @@ import { collectProblems } from './helpers';
 
 const ARGS = 'period=7d&project=ai';
 
-test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯は引数を引き継ぐ（console の誤りと CSP の違反は 0）`, async ({
+test(`/paper?${ARGS} を開くと、/api/usage と同じコストを字で出し、帯は引数を引き継ぐ（console の誤りと CSP の違反は 0）`, async ({
   page,
   request,
 }) => {
@@ -16,7 +16,7 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   expect(await page.locator('script').count(), 'script を置かない').toBe(0);
 
-  // 大きな額は、/api/usage の合計と同じ（同じ答えから描く）。
+  // 大きな字のコストは、/api/usage の合計と同じ（同じ答えから描く）。
   const usage = await (await request.get(`/api/usage?${ARGS}`)).json();
   const amount = page.locator('h1.amount');
   await expect(amount).toHaveAttribute('data-micro-usd', String(usage.tally.total.cost));

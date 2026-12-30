@@ -1,8 +1,8 @@
 # はじめに
 
-token-usage-view は、AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画面。データは castlist の API（読むだけ）から読む。
+token-usage-view は、AI（Claude Code・Codex CLI）のトークンの使用量とコストを見せる画面。データは castlist の API（読むだけ）から読む。
 
-見方は 3 つで、段ごとに順に足す（[画面](screen.md)）。今あるのは概要（`/`。期間と班ごとの額・トークン・cache 読みの割合・model ごとの額の移り・役割ごと・課題ごと・セッションごと・長い入力の割増）と、そのセッションだけの概要（`/?session=<id>`）。起こし方は [動かす](run.md)、版の出し方は [release を出す](release.md)、作り方は [開発](development.md) にある。
+見方は 3 つで、段ごとに順に足す（[画面](screen.md)）。今あるのは概要（`/`。期間と班ごとのコスト・トークン・cache 読みの割合・model ごとのコストの移り・役割ごと・課題ごと・セッションごと・長い入力の割増）と、そのセッションだけの概要（`/?session=<id>`）。起こし方は [動かす](run.md)、版の出し方は [release を出す](release.md)、作り方は [開発](development.md) にある。
 
 - 画面は egui で書き、WebAssembly にしてブラウザで動かす。
 - サーバー（`token-usage-view-server`）は、画面の file を配り、`/healthz` に答え、castlist に聞いて画面の形にした物を返す（`/api/usage`。[画面が読む API](api.md)）。画面は、同じ源の `/api/…` だけを読む。既定では `127.0.0.1` で待ち受け、host の中からだけ届く。

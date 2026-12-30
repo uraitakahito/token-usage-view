@@ -1,6 +1,6 @@
-//! 図 2 つ: model ごとに重ねた額の移りの図（[`costs`]）と、セッションの文脈の伸びの図（[`context`]）。
+//! 図 2 つ: model ごとに重ねたコストの移りの図（[`costs`]）と、セッションの文脈の伸びの図（[`context`]）。
 //!
-//! 額の移りの図は、model は明暗と斜線で分け（色に頼らない）、いちばん上の線と峰の印を引く。
+//! コストの移りの図は、model は明暗と斜線で分け（色に頼らない）、いちばん上の線と峰の印を引く。
 //!
 //! 点は刻みの真ん中に置き、隣の点の間を台形（凸な四角）で塗る（egui は凸でない多角形を塗れないため）。
 use egui::{Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, pos2, vec2};
@@ -152,7 +152,7 @@ pub fn costs(
         };
         painter.text(at, align, text, FontId::proportional(11.0), theme::MUTE);
     }
-    // 重ねると、その刻みの model ごとの額。
+    // 重ねると、その刻みの model ごとのコスト。
     if let Some(hover) = response.hover_pos() {
         let near = points
             .iter()

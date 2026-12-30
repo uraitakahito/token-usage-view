@@ -1,8 +1,8 @@
-//! 使用量（トークンの数と額）: `GET /api/usage` の答えの型と、castlist の使用量の行をまとめる計算。
+//! 使用量（トークンの数とコスト）: `GET /api/usage` の答えの型と、castlist の使用量の行をまとめる計算。
 //!
 //! - [`Row`]・[`Session`] は、castlist の `ListUsage` の行と、行に出てきたセッション（server が castlist の型から写す。芯は呼ぶ側の
 //!   crate に依らない）。
-//! - [`summary`]: 全体・model ごとの額の移り・役割ごと・課題ごと・セッションごと。[`long`]: 長い入力の割増。
+//! - [`summary`]: 全体・model ごとのコストの移り・役割ごと・課題ごと・セッションごと。[`long`]: 長い入力の割増。
 //!   [`context`]: セッションの画面の、文脈の伸びの図。[`labels`]: ラベルから役割・課題・班を読む決まり。
 //! - どれも純な計算（HTTP・時計・file に触れない。今の時刻は、呼ぶ側が渡す）。
 pub mod context;
@@ -98,7 +98,7 @@ impl Tokens {
     }
 }
 
-/// 額の内訳（100 万分の 1 ドル）。castlist の行の 5 つの欄（任意の欄）と同じ。
+/// コストの内訳（100 万分の 1 ドル）。castlist の行の 5 つの欄（任意の欄）と同じ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Parts {
@@ -123,7 +123,7 @@ impl Parts {
     }
 }
 
-/// 額と、その内訳。内訳の欄の無い行の額は `unsplit` に入る（`parts` の和と `unsplit` を足すと `cost`）。
+/// コストと、その内訳。内訳の欄の無い行のコストは `unsplit` に入る（`parts` の和と `unsplit` を足すと `cost`）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Costs {
@@ -142,7 +142,7 @@ impl Costs {
     }
 }
 
-/// total input tokens の段 1 つの、リクエストの数と額（castlist の行の `buckets`）。
+/// total input tokens の段 1 つの、リクエストの数とコスト（castlist の行の `buckets`）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bucket {
     pub bucket: i32,
@@ -155,7 +155,7 @@ pub struct Bucket {
 pub struct LongCount {
     /// 割増の値段で数えた API リクエストの数。
     pub requests: i64,
-    /// 割増で余分になった額（100 万分の 1 ドル）。
+    /// 割増で余分にかかったコスト（100 万分の 1 ドル）。
     pub extra: i64,
 }
 
@@ -174,9 +174,9 @@ pub struct Row {
     pub effort: Option<String>,
     pub api_request_count: i64,
     pub tokens: Tokens,
-    /// 額（100 万分の 1 ドル）。
+    /// コスト（100 万分の 1 ドル）。
     pub cost: i64,
-    /// 額の内訳（5 つとも在る行だけ。1 つでも欠ければ無い）。
+    /// コストの内訳（5 つとも在る行だけ。1 つでも欠ければ無い）。
     pub parts: Option<Parts>,
     /// 区間で最大の total input tokens。
     pub peak_total_input_tokens: i64,

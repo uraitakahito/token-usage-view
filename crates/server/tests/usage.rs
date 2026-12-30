@@ -25,7 +25,7 @@ fn now() -> i64 {
     clock::millis(OffsetDateTime::now_utc())
 }
 
-/// 問いの窓の終わり（`to`）の 1 時間前に、行を置く答え。前の期間（終わりが 12 時間より前）の行は、額を 1/10 にする。
+/// 問いの窓の終わり（`to`）の 1 時間前に、行を置く答え。前の期間（終わりが 12 時間より前）の行は、コストを 1/10 にする。
 /// `sessionId` が在れば、そのセッションの行だけ。
 fn answer(raw: Option<String>) -> Value {
     let pairs = query::parse(&raw.unwrap_or_default());
@@ -81,7 +81,7 @@ async fn 概要は_今と前の期間を聞いて_まとめて返す() {
     assert_eq!((answer.read, answer.cut), (2, None));
     assert_eq!(answer.as_of, parse("2026-11-22T06:00:00Z").unwrap());
     let tally = &answer.tally;
-    // SE1 は内訳の在る行（額 10,000）、SE2 は内訳の無い行（額 5,000）。
+    // SE1 は内訳の在る行（コスト 10,000）、SE2 は内訳の無い行（コスト 5,000）。
     assert_eq!(
         (tally.total.cost, tally.total.sessions, tally.total.requests),
         (15_000, 2, 4)

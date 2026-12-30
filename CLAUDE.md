@@ -1,6 +1,6 @@
 # token-usage-view
 
-AI（Claude Code・Codex CLI）のトークンの使用量と額を見せる画面。データは castlist の API から読む（「負荷との比較」は machine-metrics の Prometheus も）。課題は AI-118。作りは four-keys-view を雛形に写した。
+AI（Claude Code・Codex CLI）のトークンの使用量とコストを見せる画面。データは castlist の API から読む（「負荷との比較」は machine-metrics の Prometheus も）。課題は AI-118。作りは four-keys-view を雛形に写した。
 
 ## 作り
 

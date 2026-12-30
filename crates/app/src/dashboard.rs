@@ -1,5 +1,5 @@
-//! 「概要」: 上に期間と班の札、札 4 枚（額・トークン・cache 読みの割合・セッションとリクエスト。前の期間との差）、
-//! model ごとに重ねた額の移りと役割ごとの棒、セッションごとの表（トークンの内訳の帯。押すと額の内訳）、課題ごとと長い入力の割増。
+//! 「概要」: 上に期間と班の札、札 4 枚（コスト・トークン・cache 読みの割合・セッションとリクエスト。前の期間との差）、
+//! model ごとに重ねたコストの移りと役割ごとの棒、セッションごとの表（トークンの内訳の帯。押すとコストの内訳）、課題ごとと長い入力の割増。
 //! セッションの画面（`/?session=<id>`）は、頭にセッションの名とラベルを出し、ほかは同じ形でそのセッションだけを出す。
 use egui::{Align, Button, Label, Layout, RichText, Sense, Ui, vec2};
 use token_usage_view_core::clock;
@@ -29,7 +29,7 @@ pub enum Ask {
     Set(&'static str, Option<String>),
     /// 引数 `Pairs` の画面へ移る。
     Go(Pairs),
-    /// セッションの額の内訳を開く・閉じる。
+    /// セッションのコストの内訳を開く・閉じる。
     Toggle(String),
 }
 
@@ -354,13 +354,13 @@ fn cards(ui: &mut Ui, usage: &Usage, width: f32) {
     });
 }
 
-/// 1 リクエストの額（小さいので、小数 3 桁まで）。
+/// 1 リクエストのコスト（小さいので、小数 3 桁まで）。
 fn per_request(micro: i64) -> String {
     let mills = (micro.max(0) + 500) / 1_000;
     format!("${}.{:03}", mills / 1_000, mills % 1_000)
 }
 
-/// 額の移りの節。
+/// コストの移りの節。
 fn costs(ui: &mut Ui, usage: &Usage) {
     let step = if usage.step >= DAY {
         t("step-day")
@@ -431,7 +431,7 @@ fn name_or_none(name: Option<&String>) -> String {
     name.cloned().unwrap_or_else(|| t("none"))
 }
 
-/// 名と、額の棒と、額の行。
+/// 名と、コストの棒と、コストの行。
 fn bar_row(
     ui: &mut Ui,
     name: String,
@@ -613,7 +613,7 @@ fn sessions(ui: &mut Ui, lines: &[Line], opened: Option<&str>, asks: &mut Vec<As
     });
 }
 
-/// セッション 1 つの額の内訳（開いた時）。
+/// セッション 1 つのコストの内訳（開いた時）。
 fn breakdown(ui: &mut Ui, line: &Line, asks: &mut Vec<Ask>) {
     let Costs {
         cost,
@@ -723,7 +723,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn リクエスト_1_つの額は小数_3_桁() {
+    fn リクエスト_1_つのコストは小数_3_桁() {
         assert_eq!(per_request(65_000), "$0.065");
         assert_eq!(per_request(1_234_567), "$1.235");
         assert_eq!(per_request(-1), "$0.000");

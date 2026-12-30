@@ -1,4 +1,4 @@
-//! 長い入力の割増: model ごとの境（total input tokens）を越えたリクエストと、そのために余分になった額。
+//! 長い入力の割増: model ごとの境（total input tokens）を越えたリクエストと、そのために余分にかかったコスト。
 //!
 //! - 送り手が数えた欄（[`Row::long`]・[`Row::long_threshold`]）の在る行は、その数と余分を足す。
 //! - 欄の無い行（前の行）は、記録の段（[`BUCKET_WIDTH`] 刻み）から、境と倍の表（[`THRESHOLDS`]）で数える。1 つの行を両方では
@@ -34,7 +34,7 @@ pub struct Threshold {
     pub over_from: i32,
     /// 境をまたぐ段（越えたかどうか分からない）。
     pub straddle: Option<i32>,
-    /// 余分 = 越えた段の額 × 分子 / 分母。倍が欄ごとに違って出せない model は無い。
+    /// 余分 = 越えた段のコスト × 分子 / 分母。倍が欄ごとに違って出せない model は無い。
     pub extra: Option<(i64, i64)>,
     pub terms: Option<Terms>,
 }
@@ -43,7 +43,7 @@ pub struct Threshold {
 ///
 /// - `claude-haiku-5-5`: 入力が 100,000 tokens を越えると、どの欄も 5 倍（Anthropic の値段のページ
 ///   <https://platform.claude.com/docs/en/about-claude/pricing> の Long context pricing。2026-12-25 に見た）。段の端が境に
-///   合うので、段 4 から上を越えたと数える。記録の段の額は、送り手が割増の値段で数えた物なので、余分は額 × 4/5（額 − 額/5）。
+///   合うので、段 4 から上を越えたと数える。記録の段のコストは、送り手が割増の値段で数えた物なので、余分はコスト × 4/5（コスト − コスト/5）。
 /// - `gpt-6.3-astra`: 入力が 272,000 tokens を越えると、入力と cache が 2 倍・出力が 1.5 倍（OpenAI の値段のページ
 ///   <https://developers.openai.com/api/docs/pricing>。2026-12-25 に見た）。倍が欄ごとに違い、段は欄を分けないので、余分は
 ///   出せない。段 10（250k〜275k）は境をまたぐ。
