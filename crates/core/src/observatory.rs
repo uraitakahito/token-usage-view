@@ -1,8 +1,8 @@
-//! 負荷との比較（`/observatory`）: 額・トークン・host の load・セッションの帯を、同じ時間の軸で重ねる見方の、答えの型と計算。
+//! 負荷との比較（`/observatory`）: コスト・トークン・host の load・セッションの帯を、同じ時間の軸で重ねる見方の、答えの型と計算。
 //!
 //! - 時刻は、どれも UTC の UNIX の秒（`/api/usage` のミリ秒と違う。load を読む Prometheus の時刻に揃える）。
 //! - load の点の間（[`step`]）は、期間の点が [`MAX_POINTS`] を越えない、いちばん短い [`STEPS`] の長さ（24 時間なら 60 秒）。
-//! - 額とトークンの束ね（[`bin`]）は、[`STEPS`] のうち `step` の倍数で、束ねの数が [`MAX_BINS`] を越えない、いちばん短い長さ
+//! - コストとトークンの束ね（[`bin`]）は、[`STEPS`] のうち `step` の倍数で、束ねの数が [`MAX_BINS`] を越えない、いちばん短い長さ
 //!   （24 時間なら 10 分）。束ねの境も load の点も、UNIX の秒の 0 からの `step` の倍数なので、束ねの境はどれも load の点に重なる。
 //!   castlist の行は、区間の終わり（`toAt`）の時刻の束ねに入れる（`/api/usage` と同じ決まり）。
 //! - セッションの帯は、期間の内の行の、区間の初め（`fromAt`）のいちばん早い時刻から、終わり（`toAt`）のいちばん遅い時刻まで。
@@ -23,7 +23,7 @@ pub const PATH: &str = "/observatory";
 
 /// load の点の数の上限（期間 1 つで）。
 pub const MAX_POINTS: i64 = 2_000;
-/// 額とトークンの束ねの数の上限（期間 1 つで）。
+/// コストとトークンの束ねの数の上限（期間 1 つで）。
 pub const MAX_BINS: i64 = 200;
 /// 選ぶ長さ（秒）。どれも、host の負荷の Prometheus が値を取る間（15 秒）の倍数。
 pub const STEPS: [i64; 12] = [
@@ -60,7 +60,7 @@ pub fn step(range: Range) -> i64 {
         .unwrap_or(STEPS[STEPS.len() - 1])
 }
 
-/// 額とトークンの束ねの長さ（秒）: [`STEPS`] のうち `step` の倍数で、束ねの数が [`MAX_BINS`] を越えない、いちばん短い長さ。
+/// コストとトークンの束ねの長さ（秒）: [`STEPS`] のうち `step` の倍数で、束ねの数が [`MAX_BINS`] を越えない、いちばん短い長さ。
 pub fn bin(range: Range, step: i64) -> i64 {
     STEPS
         .into_iter()
@@ -89,23 +89,23 @@ pub fn samples(range: Range, step: i64, now: i64) -> Option<Samples> {
     (start <= end).then_some(Samples { start, end, step })
 }
 
-/// 額とトークンの束ね 1 つ（`from <= toAt < to`。初めと終わりの束ねは期間で切る）。
+/// コストとトークンの束ね 1 つ（`from <= toAt < to`。初めと終わりの束ねは期間で切る）。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bin {
     pub from: i64,
     pub to: i64,
-    /// 額（100 万分の 1 ドル）。
+    /// コスト（100 万分の 1 ドル）。
     pub cost: i64,
     /// トークンの数（入力・cache の読みと書き・出力の計）。
     pub tokens: i64,
     pub requests: i64,
-    /// この束ねに行の在ったセッションと、その束ねの中の額とトークン（同じ行から足す。額の大きい順、同じなら id の順）。
+    /// この束ねに行の在ったセッションと、その束ねの中のコストとトークン（同じ行から足す。コストの高い順、同じなら id の順）。
     /// 名・役割・課題は、答えの `sessions`（帯）を id で引く。
     pub sessions: Vec<BinSession>,
 }
 
-/// 束ね 1 つの中の、セッション 1 つの額とトークン。
+/// 束ね 1 つの中の、セッション 1 つのコストとトークン。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BinSession {
@@ -146,7 +146,7 @@ pub struct Load {
 pub struct Tally {
     /// 班の候補（`/api/usage` の `tally.projects` と同じ）。
     pub projects: Vec<Choice>,
-    /// 額とトークンの束ね（時の順。行の無い束ねも 0 で入れる）。
+    /// コストとトークンの束ね（時の順。行の無い束ねも 0 で入れる）。
     pub usage: Vec<Bin>,
     /// セッションの帯（始まりの順、同じなら名の順）。
     pub sessions: Vec<Band>,
@@ -163,7 +163,7 @@ pub struct Observatory {
     pub project: Option<String>,
     /// load の点の間（秒）。
     pub step: i64,
-    /// 額とトークンの束ねの長さ（秒。`step` の倍数）。
+    /// コストとトークンの束ねの長さ（秒。`step` の倍数）。
     pub bin: i64,
     /// castlist が読み始めた時刻。
     pub as_of: i64,
@@ -196,7 +196,7 @@ pub fn tally(
 }
 
 /// 期間を `bin` の束ねに分け（UNIX の秒の 0 からの `bin` の倍数を境に）、行を区間の終わりの時刻の束ねに足す。束ねの中の
-/// セッションごとの額とトークンも、同じ行から足す（行の無い束ねには、そのセッションを入れない）。
+/// セッションごとのコストとトークンも、同じ行から足す（行の無い束ねには、そのセッションを入れない）。
 fn bins(range: Range, bin: i64, rows: &[&Row]) -> Vec<Bin> {
     let bin = bin.max(1);
     let start = range.from.div_euclid(bin) * bin;
@@ -233,7 +233,7 @@ fn bins(range: Range, bin: i64, rows: &[&Row]) -> Vec<Bin> {
                 tokens,
             })
             .collect();
-        // id の順（BTreeMap）のまま、額の大きい順に（安定な並べ替え）。
+        // id の順（BTreeMap）のまま、コストの高い順に（安定な並べ替え）。
         slot.sessions
             .sort_by_key(|session| std::cmp::Reverse(session.cost));
     }
@@ -443,7 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn 束ねのセッションは_その束ねに行の在る物だけで_束ねの中の額の順() {
+    fn 束ねのセッションは_その束ねに行の在る物だけで_束ねの中のコストの順() {
         let window = window(Period::Day, at("2026-12-26T10:00:00Z"));
         let rows = vec![
             // a は 01:00 と 08:00 にだけ行が在る（帯は 01:00〜08:05 に掛かるが、04:00 の束ねには入らない）。
@@ -453,7 +453,7 @@ mod tests {
             row("b", "2026-12-26T04:00:00Z", "2026-12-26T04:01:00Z", 30),
             row("b", "2026-12-26T04:02:00Z", "2026-12-26T04:09:00Z", 20),
             row("c", "2026-12-26T04:03:00Z", "2026-12-26T04:05:00Z", 40),
-            // 08:00〜08:10 の束ねでは a と c が同じ額（id の順）。
+            // 08:00〜08:10 の束ねでは a と c が同じコスト（id の順）。
             row("c", "2026-12-26T08:01:00Z", "2026-12-26T08:02:00Z", 5),
         ];
         let t = tally(window, 600, &rows, &[], None);

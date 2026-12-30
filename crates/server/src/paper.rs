@@ -228,7 +228,7 @@ fn change(usage: &Usage, words: Words) -> Option<String> {
     }
 }
 
-/// 頭: 大きな額の字・数の行・前の期間との差・トークンの内訳。
+/// 頭: 大きな字のコスト・数の行・前の期間との差・トークンの内訳。
 fn lead(out: &mut String, usage: &Usage, words: Words) {
     let total = &usage.tally.total;
     let period = usage
@@ -400,7 +400,7 @@ fn groups(
     table_end(out, groups.len(), shown, words);
 }
 
-/// model ごとの表（額の移りの図と同じ束ね）。
+/// model ごとの表（コストの移りの図と同じ束ね）。
 fn models(out: &mut String, usage: &Usage, words: Words) {
     let total = usage.tally.total.cost;
     let heads = [

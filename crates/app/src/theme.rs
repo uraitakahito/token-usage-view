@@ -16,9 +16,9 @@ pub const MUTE: Color32 = Color32::from_rgb(138, 148, 166);
 /// 押せる字。青は、押すと何かが起きる物だけに使う。
 pub const ACCENT: Color32 = Color32::from_rgb(86, 168, 255);
 
-/// 聞けなかった訳・増えた額。
+/// 聞けなかった訳・増えたコスト。
 pub const BAD: Color32 = Color32::from_rgb(242, 140, 134);
-/// 減った額。
+/// 減ったコスト。
 pub const GOOD: Color32 = Color32::from_rgb(110, 207, 160);
 /// 気を付ける物（長い入力の割増の境）。
 pub const WARN: Color32 = Color32::from_rgb(236, 196, 92);

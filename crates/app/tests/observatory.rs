@@ -50,7 +50,7 @@ fn answer(load: Section<Load>) -> Observatory {
             cost: (i % 24) * 100_000,
             tokens: (i % 24) * 60_000,
             requests: i % 5,
-            // 終わりの束ね（18:00〜19:00）にだけ、束ねの中の額の大きい順に audit.1・ai-118-swe.1。
+            // 終わりの束ね（18:00〜19:00）にだけ、束ねの中のコストの高い順に audit.1・ai-118-swe.1。
             sessions: if i == 167 {
                 vec![bin_session("s-3", 2_000_000), bin_session(SE1, 300_000)]
             } else {
@@ -93,7 +93,7 @@ fn answer(load: Section<Load>) -> Observatory {
                 ),
                 // 指す時刻（18:30）より前に終わったが、同じ束ね（18:00〜19:00）の内に行が在る。
                 band("s-3", "audit.1", "auditor", TO - 3_600, TO - 3_000, 10_000),
-                // 期間の全体に掛かり額も大きいが、終わりの束ねに行が無い（右の板に出さない）。
+                // 期間の全体に掛かりコストも高いが、終わりの束ねに行が無い（右の板に出さない）。
                 band(
                     "s-4",
                     "director.1",
@@ -142,20 +142,20 @@ fn 負荷との比較は_api_observatory_を読み_図と右の板を出す() {
     assert_eq!(chosen("概要"), Some(egui::accesskit::Toggled::False));
     assert_eq!(chosen("7 日"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("ai"), Some(egui::accesskit::Toggled::True));
-    // 図（額・トークン・load・セッションの帯）と、右の板（castlist が読み始めた時刻のあたりの値と、その束ねに行の在ったセッション）。
-    harness.get_by_label("負荷との比較の図（額・トークン・load・セッション 4 個）");
-    harness.get_by_label("額とトークンは 1 時間ごと・load は 10 分ごと（UTC の境で揃える）");
+    // 図（コスト・トークン・load・セッションの帯）と、右の板（castlist が読み始めた時刻のあたりの値と、その束ねに行の在ったセッション）。
+    harness.get_by_label("負荷との比較の図（コスト・トークン・load・セッション 4 個）");
+    harness.get_by_label("コストとトークンは 1 時間ごと・load は 10 分ごと（UTC の境で揃える）");
     harness.get_by_label("12-26 18:30 のあたり");
-    harness.get_by_label("額（1 時間あたり）");
+    harness.get_by_label("コスト（1 時間あたり）");
     harness.get_by_label("トークン（1 分あたり）");
     harness.get_by_label("load（1 分）");
     harness.get_by_label("$2.30/時");
     harness.get_by_label("23.0 K/分");
     harness.get_by_label("この束ねに行の在ったセッション");
-    // 右の板のセッションは、その束ねに行の在った物だけを、束ねの中の額の大きい順に、その額と。
+    // 右の板のセッションは、その束ねに行の在った物だけを、束ねの中のコストの高い順に、そのコストと。
     let audit = harness.get_by_label("audit.1").rect();
     let swe = harness.get_by_label("ai-118-swe.1").rect();
-    assert!(audit.top() < swe.top(), "束ねの中の額の順");
+    assert!(audit.top() < swe.top(), "束ねの中のコストの順");
     harness.get_by_label("$2.00");
     harness.get_by_label("$0.30");
     assert!(harness.query_by_label("tpm.1").is_none(), "束ねに行が無い");
@@ -171,7 +171,7 @@ fn load_を読めなくても_ほかの節は出す() {
     let harness = opened(SEARCH, API, body(&answer(Section::Failed(why))));
     let status = harness.state().status();
     assert_eq!((status.usage, status.load), ("ready", "failed"));
-    harness.get_by_label("負荷との比較の図（額・トークン・load・セッション 4 個）");
+    harness.get_by_label("負荷との比較の図（コスト・トークン・load・セッション 4 個）");
     harness.get_by_label("$2.30/時");
     // load の値は出せない。
     harness.get_by_label("—");

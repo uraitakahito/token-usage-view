@@ -1,9 +1,9 @@
-//! 負荷との比較（`/observatory`）: 額の移り・トークンの移り・host の load の線・セッションの帯を、上から同じ時間の軸で重ねる。右の板に、
-//! 指した時刻（図に重ねた所。重ねていなければ、行の在るいちばん後の束ね）の額・トークン・load と、その時刻の束ねに行の在った
-//! セッション（束ねの中の額の大きい順と、その額）。
+//! 負荷との比較（`/observatory`）: コストの移り・トークンの移り・host の load の線・セッションの帯を、上から同じ時間の軸で重ねる。右の板に、
+//! 指した時刻（図に重ねた所。重ねていなければ、行の在るいちばん後の束ね）のコスト・トークン・load と、その時刻の束ねに行の在った
+//! セッション（束ねの中のコストの高い順と、そのコスト）。
 //!
 //! - 時刻は、答え（`/api/observatory`）のとおり UNIX の秒。字にする時だけミリ秒にする。
-//! - 額は 1 時間あたり、トークンは 1 分あたりに直して描く（束ねの長さに依らない数にする。束ねは期間の初めと終わりで短い）。
+//! - コストは 1 時間あたり、トークンは 1 分あたりに直して描く（束ねの長さに依らない数にする。束ねは期間の初めと終わりで短い）。
 //! - 色は、セッションの帯だけが役割の色（「概要」の役割の印と同じ）。ほかの段は明暗だけで描き、役割の色と取り違えない。
 //! - load の節を読めない時は、その段に訳だけを出す（ほかの段は描く）。
 use egui::{Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, pos2, vec2};
@@ -18,7 +18,7 @@ use crate::parts::{Fill, heading, note};
 use crate::shapes::Role;
 use crate::theme;
 
-/// 帯を出すセッションの数（額の大きい物から。ほかは数だけ）。
+/// 帯を出すセッションの数（コストの高い物から。ほかは数だけ）。
 pub const BANDS_SHOWN: usize = 24;
 /// 右の板の幅。
 const SIDE: f32 = 280.0;
@@ -49,7 +49,7 @@ fn grain(seconds: i64) -> String {
     }
 }
 
-/// 束ねの額を、1 時間あたりに（100 万分の 1 ドル）。
+/// 束ねのコストを、1 時間あたりに（100 万分の 1 ドル）。
 fn cost_per_hour(bin: &Bin) -> i64 {
     bin.cost.saturating_mul(3_600) / (bin.to - bin.from).max(1)
 }
@@ -73,7 +73,7 @@ fn load_at(load: &Load, at: i64, step: i64) -> Option<f64> {
         .map(|(_, value)| *value)
 }
 
-/// 帯を出すセッション（額の大きい [`BANDS_SHOWN`] 個を、答えの順（始まりの順）のまま）。
+/// 帯を出すセッション（コストの高い [`BANDS_SHOWN`] 個を、答えの順（始まりの順）のまま）。
 pub fn shown(bands: &[Band]) -> Vec<&Band> {
     let mut by_cost: Vec<&Band> = bands.iter().collect();
     by_cost.sort_by_key(|band| std::cmp::Reverse(band.cost));
@@ -165,7 +165,7 @@ fn chart(ui: &mut Ui, obs: &Observatory) -> Option<i64> {
     let mut y = rect.top();
     let mut areas = Vec::new();
 
-    // 額の移り（1 時間あたり）。
+    // コストの移り（1 時間あたり）。
     let rates: Vec<i64> = obs.tally.usage.iter().map(cost_per_hour).collect();
     let top = rates.iter().copied().max().unwrap_or(0);
     title(
@@ -379,7 +379,7 @@ fn ticks(from: i64, to: i64) -> Vec<i64> {
     out
 }
 
-/// 右の板: 指した時刻の値と、その時刻の束ねに行の在ったセッション（束ねの中の額の順）。
+/// 右の板: 指した時刻の値と、その時刻の束ねに行の在ったセッション（束ねの中のコストの順）。
 fn side(ui: &mut Ui, obs: &Observatory, pointed: Option<i64>) {
     // 重ねていなければ、行の在るいちばん後の束ねの真ん中（無ければ castlist が読み始めた時刻）。
     let latest = obs
@@ -432,7 +432,7 @@ fn side(ui: &mut Ui, obs: &Observatory, pointed: Option<i64>) {
     }
     ui.separator();
     heading(ui, t("obs-overlap"));
-    // その束ねに行の在ったセッション（束ねの中の額の大きい順。答えの束ねのまま）と、束ねの中の額。名・役割・課題は帯から引く。
+    // その束ねに行の在ったセッション（束ねの中のコストの高い順。答えの束ねのまま）と、束ねの中のコスト。名・役割・課題は帯から引く。
     let overlap: &[BinSession] = bin.map_or(&[], |bin| &bin.sessions);
     if overlap.is_empty() {
         note(ui, t("obs-overlap-none"));

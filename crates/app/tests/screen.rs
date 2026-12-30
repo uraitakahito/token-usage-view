@@ -165,7 +165,7 @@ fn usage(session: Option<Section<SessionHead>>) -> Usage {
                 line(SE1, "ai-118-swe.1", 6_400_000 + 10_000),
                 line("s-2", "tpm/ai", 3_490_000 + 6_400_000),
             ],
-            // 額の流れはレポートだけが描く（「概要」は使わない）。
+            // コストの流れはレポートだけが描く（「概要」は使わない）。
             flows: Vec::new(),
             long: Long {
                 models: vec![Model {
@@ -240,7 +240,7 @@ fn 概要は札と図と役割と表と割増を出す() {
     // 文脈の伸びの図は、セッションの画面だけ。
     assert!(harness.query_by_label_contains("文脈の伸び").is_none());
     for label in [
-        "額（24 時間）",
+        "コスト（24 時間）",
         "$27.19",
         "前の期間より +12 %",
         "トークン",
@@ -249,7 +249,7 @@ fn 概要は札と図と役割と表と割増を出す() {
         "80.0 %",
         "2 · 420",
         "1 リクエスト $0.065",
-        "額の移り（model は明暗と斜線で分ける・1 時間）",
+        "コストの移り（model は明暗と斜線で分ける・1 時間）",
         "claude-sonnet-5-6",
         "役割ごと",
         "software-engineer",
@@ -273,7 +273,7 @@ fn 概要は札と図と役割と表と割増を出す() {
 }
 
 #[test]
-fn セッションを押すと額の内訳を開き_そのセッションの画面へ移れる() {
+fn セッションを押すとコストの内訳を開き_そのセッションの画面へ移れる() {
     let mut harness = opened("", "/api/usage", body(&usage(None)));
     assert!(harness.query_by_label("このセッションだけを見る").is_none());
     harness.get_by_label("ai-118-swe.1").click();

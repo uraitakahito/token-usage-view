@@ -1,4 +1,4 @@
-//! `GET /api/observatory?period=24h|7d|30d&from=&to=&project=<班>`: 「負荷との比較」。castlist の使用量の行を時刻で束ねた額とトークン・
+//! `GET /api/observatory?period=24h|7d|30d&from=&to=&project=<班>`: 「負荷との比較」。castlist の使用量の行を時刻で束ねたコストとトークン・
 //! セッションの帯と、host の負荷の Prometheus の load の点を、1 つの答えで返す（時刻は UNIX の秒。芯の [`observatory`]）。
 //!
 //! - 引数と期間の決め方・誤り（400）は `/api/usage` と同じ（[`crate::usage::choose`]）。`session` は受けない。

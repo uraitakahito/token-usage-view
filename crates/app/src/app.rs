@@ -90,7 +90,7 @@ pub struct App {
     query: Pairs,
     usage: Remote<Usage>,
     observatory: Remote<Observatory>,
-    /// 額の内訳を開いたセッションの id。
+    /// コストの内訳を開いたセッションの id。
     opened: Option<String>,
     /// いちばん後に読めた班の候補（読み直している間も、班の札を消さない）。
     projects: Vec<String>,

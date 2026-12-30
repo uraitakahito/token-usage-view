@@ -9,7 +9,7 @@
 //                                                          出来事（直近 31 日）。無い id は 404
 //   GET /api/v1/query_range?query=&start=&end=&step=       Prometheus の HTTP API: node_load1{job="node"} の作り物の load（昼に高く
 //                                                          夜に低い形）。ほかの問いの字は 400（Prometheus の誤りの形）
-// 窓は token-usage-view が今の時刻から決めるので、行の時刻は、問いの引数（from・to）から作る。額は、時刻（時）から決まる数で
+// 窓は token-usage-view が今の時刻から決めるので、行の時刻は、問いの引数（from・to）から作る。コストは、時刻（時）から決まる数で
 // 作るので、同じ時の行は、いつ聞いても同じ（前の期間との差も出る）。
 //   STUB_LISTEN  待ち受ける所（既定は 127.0.0.1:0。取れた port を、起きた行 `listen=127.0.0.1:<port>` に出す）
 import { createServer } from 'node:http';
@@ -18,7 +18,7 @@ const HOUR = 3_600_000;
 const iso = (millis) => new Date(millis).toISOString();
 
 /**
- * 作り物のセッション（id・名・役割・班の folder の終わりの名・tpm.key・tpm.subject・model・effort・1 時間の額の目安（100 万分の 1
+ * 作り物のセッション（id・名・役割・班の folder の終わりの名・tpm.key・tpm.subject・model・effort・1 時間のコストの目安（100 万分の 1
  * ドル））。ラベルは本物の形に寄せる: 班（tpm.project）は folder の path、開発者は tpm.subject を持たず tpm.key が課題の Key、
  * Staff は tpm.subject とメンバーの Key（`<課題>.staff`）、tpm・director・devops・auditor は課題をまたぐ Key。
  */
@@ -75,7 +75,7 @@ function row(s, at, hours) {
     webSearchRequests: 0, webFetchRequests: 0, costMicroUsd: cost, peakTotalInputTokens: peak(s, hour),
     buckets: [], sentAt: stamp, receivedAt: stamp, clockSkew: false, effort: s.effort,
   };
-  // 額の内訳（和は額と合う）。偶数の時の行だけに付ける（内訳の無い行も混ぜる）。
+  // コストの内訳（和はコストと合う）。偶数の時の行だけに付ける（内訳の無い行も混ぜる）。
   if (hour % 2 === 0) {
     const part = (share) => Math.floor(cost * share);
     usage.inputCostMicroUsd = part(0.12);

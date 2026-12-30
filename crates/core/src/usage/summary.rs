@@ -1,4 +1,4 @@
-//! 使用量の行を、全体・model ごとの額の移り・役割ごと・課題ごと・セッションごと・額の流れ（model → 役割 → 課題）にまとめる計算
+//! 使用量の行を、全体・model ごとのコストの移り・役割ごと・課題ごと・セッションごと・コストの流れ（model → 役割 → 課題）にまとめる計算
 //! （[`tally`]）。
 //!
 //! - 期間（`from <= toAt < to`）の外の行は数えない（castlist も同じ窓で返すが、ここでも見る）。
@@ -15,7 +15,7 @@ use super::{Costs, Row, Session, Tokens};
 use crate::clock::OFFSET;
 use crate::period::{HOUR, Window};
 
-/// 額の移りの図に、名を出して重ねる model の数（ほかは「ほか」に束ねる）。
+/// コストの移りの図に、名を出して重ねる model の数（ほかは「ほか」に束ねる）。
 pub const MODEL_LAYERS: usize = 5;
 
 /// 全体。
@@ -56,7 +56,7 @@ pub struct ModelCost {
 pub struct Span {
     pub from: i64,
     pub to: i64,
-    /// model ごとの額（[`Tally::models`] の順）。
+    /// model ごとのコスト（[`Tally::models`] の順）。
     pub costs: Vec<i64>,
 }
 
@@ -81,7 +81,7 @@ pub struct Line {
     pub name: Option<String>,
     pub role: Option<String>,
     pub subject: Option<String>,
-    /// 額のいちばん大きい model。
+    /// コストのいちばん高い model。
     pub model: Option<String>,
     /// いちばん後の行（`toAt` の順）の effort。どの行にも無ければ無い。
     pub effort: Option<String>,
@@ -90,7 +90,7 @@ pub struct Line {
     pub costs: Costs,
 }
 
-/// 額の流れの 1 筋（model・役割・課題の組ごとの額。レポートの帯の図が使う）。
+/// コストの流れの 1 筋（model・役割・課題の組ごとのコスト。レポートの帯の図が使う）。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flow {
@@ -109,18 +109,18 @@ pub struct Tally {
     /// 班の候補（セッションの多い順、同じなら名の順。絞る前の行から）。
     pub projects: Vec<Choice>,
     pub total: Total,
-    /// 期間の額の内訳。
+    /// 期間のコストの内訳。
     pub costs: Costs,
-    /// 図に重ねる model（額の大きい順。[`MODEL_LAYERS`] より多ければ、終わりに「ほか」）。
+    /// 図に重ねる model（コストの高い順。[`MODEL_LAYERS`] より多ければ、終わりに「ほか」）。
     pub models: Vec<ModelCost>,
     /// 図の刻み（時の順。行の無い刻みも 0 で入れる）。
     pub spans: Vec<Span>,
-    /// 役割ごと・課題ごと（額の大きい順、同じなら名の順。「無し」は後ろ）。
+    /// 役割ごと・課題ごと（コストの高い順、同じなら名の順。「無し」は後ろ）。
     pub roles: Vec<Group>,
     pub subjects: Vec<Group>,
-    /// セッションごと（額の大きい順、同じなら名の順。名の無い物は後ろ）。
+    /// セッションごと（コストの高い順、同じなら名の順。名の無い物は後ろ）。
     pub sessions: Vec<Line>,
-    /// 額の流れ（model・役割・課題の組ごと。額の大きい順、同じなら model・役割・課題の名の順。和は `total.cost`）。
+    /// コストの流れ（model・役割・課題の組ごと。コストの高い順、同じなら model・役割・課題の名の順。和は `total.cost`）。
     pub flows: Vec<Flow>,
     pub long: Long,
 }
@@ -262,7 +262,7 @@ pub(crate) fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session
     out
 }
 
-/// 額の大きい順。同じ額なら名の順で、名の無い物を後ろに。
+/// コストの高い順。同じコストなら名の順で、名の無い物を後ろに。
 fn by_cost<T>(items: &mut [T], cost: impl Fn(&T) -> i64, name: impl Fn(&T) -> Option<&str>) {
     items.sort_by(|a, b| {
         cost(b)
@@ -294,7 +294,7 @@ fn models(rows: &[&Row]) -> Vec<ModelCost> {
     models
 }
 
-/// 期間を刻みに分け、model ごとの額を足す。刻みは日本の時刻の境（1 日の刻みなら日本の日の 0 時）に揃え、初めと終わりの刻みは
+/// 期間を刻みに分け、model ごとのコストを足す。刻みは日本の時刻の境（1 日の刻みなら日本の日の 0 時）に揃え、初めと終わりの刻みは
 /// 期間で切る。
 fn spans(window: Window, step: i64, rows: &[&Row], models: &[ModelCost]) -> Vec<Span> {
     let step = step.max(HOUR);
@@ -353,7 +353,7 @@ fn groups<'a>(rows: &[&'a Row], name: impl Fn(&'a Row) -> Option<&'a str>) -> Ve
     out
 }
 
-/// model・役割・課題の組ごとの額。
+/// model・役割・課題の組ごとのコスト。
 fn flows<'a>(
     rows: &[&'a Row],
     place: impl Fn(&'a Row) -> (Option<&'a str>, Option<&'a str>),
@@ -373,7 +373,7 @@ fn flows<'a>(
             cost,
         })
         .collect();
-    // 安定な並べ替えなので、同じ額の間は鍵（model・役割・課題）の順のまま。
+    // 安定な並べ替えなので、同じコストの間は鍵（model・役割・課題）の順のまま。
     out.sort_by_key(|flow| std::cmp::Reverse(flow.cost));
     out
 }
@@ -411,7 +411,7 @@ fn lines(
     let mut out: Vec<Line> = sums
         .into_iter()
         .map(|(id, sum)| {
-            // 額のいちばん大きい model（同じなら名の順の初め）。
+            // コストのいちばん高い model（同じなら名の順の初め）。
             let model = sum
                 .models
                 .iter()
@@ -649,7 +649,7 @@ mod tests {
     }
 
     #[test]
-    fn 額の内訳は_欄の在る行を足し_無い行の額は分けずに持つ() {
+    fn コストの内訳は_欄の在る行を足し_無い行のコストは分けずに持つ() {
         let mut split = row("a", "2026-12-26T09:00:00Z", "m", 1_000);
         split.parts = Some(Parts {
             input: 100,
@@ -721,7 +721,7 @@ mod tests {
         );
         // 行と一緒に名の来なかったセッション。
         assert_eq!(t.sessions.last().unwrap().name, None);
-        // 額の流れは、行の model（束ねない）・役割・課題の組ごとで、和は全体の額。
+        // コストの流れは、行の model（束ねない）・役割・課題の組ごとで、和は全体のコスト。
         let flows: Vec<_> = t
             .flows
             .iter()
@@ -759,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn model_は額の大きい順に_5_つまで出し_ほかは束ねる() {
+    fn model_はコストの高い順に_5_つまで出し_ほかは束ねる() {
         let rows: Vec<Row> = (1..=7)
             .map(|n| row("a", "2026-12-26T09:00:00Z", &format!("m{n}"), n))
             .collect();

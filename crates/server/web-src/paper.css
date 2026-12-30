@@ -102,7 +102,7 @@ a {
   color: var(--paper);
 }
 
-/* 頭: 左に額と内訳、右に額の流れの図。 */
+/* 頭: 左にコストと内訳、右にコストの流れの図。 */
 .top {
   display: grid;
   grid-template-columns: minmax(280px, 380px) 1fr;
@@ -167,7 +167,7 @@ h2 {
   text-align: right;
 }
 
-/* 額の流れの図。 */
+/* コストの流れの図。 */
 .flow-figure {
   margin: 0;
 }
@@ -285,7 +285,7 @@ th {
   font-size: 17px;
 }
 
-/* 幅の狭い画面: 図を額の下に回す。 */
+/* 幅の狭い画面: 図をコストの下に回す。 */
 @media (max-width: 900px) {
   .top {
     grid-template-columns: 1fr;
