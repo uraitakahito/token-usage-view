@@ -1,8 +1,8 @@
-//! `GET /paper?period=24h|7d|30d&from=&to=&project=<班>&session=<id>`: 紙面。`/api/usage` と同じ引数を、同じ読み
+//! `GET /paper?period=24h|7d|30d&from=&to=&project=<班>&session=<id>`: レポート。`/api/usage` と同じ引数を、同じ読み
 //! （[`usage::read`]。castlist の行を芯の計算でまとめる）で読み、その答え（[`Usage`]）から HTML と inline の SVG を組んで返す。
 //!
 //! - wasm も script も使わない。字は DOM に在るので、選んで写せ、ブラウザの検索と印刷が効く（`/paper.css` の `@media print`）。
-//! - 頁の頭に 3 つの見方の帯（夜の計器盤・紙面・観測台）を、URL の引数を引き継ぐ link で置く（観測台はセッションを持たないので、
+//! - 頁の頭に 3 つの見方の帯（「概要」・「レポート」・「負荷との比較」）を、URL の引数を引き継ぐ link で置く（「負荷との比較」はセッションを持たないので、
 //!   `session` だけは引き継がない）。期間と班の link も同じ。
 //! - 言語は `Accept-Language` の初めの言葉（[`words::Lang::from_header`]）。字は画面と同じ訳の file から引く。
 //! - 引数の誤り（400）と、castlist に聞けない時（503）は、`/api/usage` と同じ状態と型の名（header `X-Amzn-Errortype`）で、
@@ -32,11 +32,11 @@ use crate::upstream::Upstreams;
 use crate::usage;
 use words::{Lang, Words};
 
-/// 表に出すセッションと課題の数（夜の計器盤と同じ。ほかは数だけ）。
+/// 表に出すセッションと課題の数（「概要」と同じ。ほかは数だけ）。
 const SESSIONS_SHOWN: usize = 15;
 const SUBJECTS_SHOWN: usize = 10;
 
-/// URL の引数の並べ方（夜の計器盤と同じ順）。
+/// URL の引数の並べ方（「概要」と同じ順）。
 const ORDER: [&str; 5] = ["session", "period", "from", "to", "project"];
 
 pub async fn paper(
@@ -120,7 +120,7 @@ fn set(pairs: &Pairs, name: &str, value: Option<&str>) -> Pairs {
     out
 }
 
-/// 観測台へ渡す引数（観測台は `session` を受けないので外す）。
+/// 「負荷との比較」へ渡す引数（「負荷との比較」は `session` を受けないので外す）。
 fn without_session(pairs: &Pairs) -> Pairs {
     pairs
         .iter()
@@ -175,7 +175,7 @@ fn chip(out: &mut String, href: &str, label: &str, chosen: bool) {
     );
 }
 
-/// 期間と班の link（セッションの紙面は期間だけ）。
+/// 期間と班の link（セッションのレポートは期間だけ）。
 fn filters(out: &mut String, usage: &Usage, pairs: &Pairs, words: Words) {
     out.push_str(r#"<nav class="filters"><span class="label">"#);
     out.push_str(&escape(&words.t("filter-period")));
@@ -557,7 +557,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 観測台への_link_は_session_を外して引数を引き継ぐ() {
+    fn 負荷との比較への_link_は_session_を外して引数を引き継ぐ() {
         let pairs =
             query::parse("?session=019a0000-0000-7000-8000-000000000001&period=7d&project=ai");
         assert_eq!(

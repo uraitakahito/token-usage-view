@@ -4,7 +4,7 @@
 //! |---|---|---|
 //! | `TOKEN_USAGE_VIEW_LISTEN` | 待ち受ける所 | `127.0.0.1:8822` |
 //! | `TOKEN_USAGE_VIEW_CASTLIST_URL` | castlist の API の聞く先。`http://<host>:<port>` の形 | `http://127.0.0.1:8802` |
-//! | `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 観測台の load を読む Prometheus の HTTP API の聞く先。同じ形 | 無い（load を読まない） |
+//! | `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 「負荷との比較」の load を読む Prometheus の HTTP API の聞く先。同じ形 | 無い（load を読まない） |
 //!
 //! ここに無い名は読まない。空の値は、無いのと同じ。
 //! 聞く先は、server だけが読む先（画面は読まず、CSP にも書かない）。
@@ -25,7 +25,7 @@ pub struct Settings {
     pub listen: String,
     /// castlist の API の聞く先（`TOKEN_USAGE_VIEW_CASTLIST_URL`）。
     pub castlist: Upstream,
-    /// Prometheus の HTTP API の聞く先（`TOKEN_USAGE_VIEW_PROMETHEUS_URL`）。無ければ、観測台の load を読まない。
+    /// Prometheus の HTTP API の聞く先（`TOKEN_USAGE_VIEW_PROMETHEUS_URL`）。無ければ、「負荷との比較」の load を読まない。
     pub prometheus: Option<Upstream>,
 }
 

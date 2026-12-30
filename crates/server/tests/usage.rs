@@ -71,7 +71,7 @@ async fn live() -> Fake {
 }
 
 #[tokio::test]
-async fn 計器盤は_今と前の期間を聞いて_まとめて返す() {
+async fn 概要は_今と前の期間を聞いて_まとめて返す() {
     let castlist = live().await;
     let answer: Usage = read(&app_on(&castlist.url()), PATH).await;
     assert_eq!(answer.period, Some(Period::Day));

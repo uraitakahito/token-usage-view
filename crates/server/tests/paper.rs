@@ -1,4 +1,4 @@
-//! `GET /paper`: 紙面。`/api/usage` と同じ答えから描くので、数が揃うこと・同じ引数の誤り（400）・castlist に聞けない時（503）を、
+//! `GET /paper`: レポート。`/api/usage` と同じ答えから描くので、数が揃うこと・同じ引数の誤り（400）・castlist に聞けない時（503）を、
 //! HTML で見る。図の組み方と字の細かい決まりは、server の中の試験（`src/paper.rs`・`src/paper/`）が見る。
 mod common;
 
@@ -80,7 +80,7 @@ fn hero(body: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn 紙面の額は_api_usage_と同じ答えから描き_数が揃う() {
+async fn レポートの額は_api_usage_と同じ答えから描き_数が揃う() {
     let castlist = live().await;
     let app = app_on(&castlist.url());
     let usage: Usage = read(&app, &format!("/api/usage?{WINDOW}")).await;
@@ -113,7 +113,7 @@ async fn 紙面の額は_api_usage_と同じ答えから描き_数が揃う() {
     assert!(body.contains(">software-engineer $10.00</text>"), "{body}");
     assert!(body.contains(">tpm $5.00</text>"), "{body}");
     assert!(body.contains("額の流れ: model → 役割 → 課題"));
-    // 上の帯の link は、引数を引き継ぐ（観測台も）。
+    // 上の帯の link は、引数を引き継ぐ（「負荷との比較」も）。
     let carried = WINDOW.replace('&', "&amp;");
     assert!(
         body.contains(&format!(r#"data-view="dashboard" href="/?{carried}""#)),
@@ -123,7 +123,7 @@ async fn 紙面の額は_api_usage_と同じ答えから描き_数が揃う() {
         r#"data-view="paper" aria-current="page" href="/paper?{carried}""#
     )));
     assert!(body.contains(&format!(
-        r#"<a data-view="observatory" href="/observatory?{carried}">観測台</a>"#
+        r#"<a data-view="observatory" href="/observatory?{carried}">負荷との比較</a>"#
     )));
     // 班の link も、引数を引き継いで班だけを替える。
     assert!(
@@ -142,7 +142,7 @@ async fn 英語のブラウザには英語で返す() {
     html_headers(&headers, &body);
     assert!(body.starts_with(r#"<!doctype html><html lang="en">"#));
     assert!(body.contains("Cost flow: model → role → subject"));
-    assert!(body.contains(">Observatory</a>"));
+    assert!(body.contains(">Load comparison</a>"));
 }
 
 #[tokio::test]
@@ -172,7 +172,7 @@ async fn 引数の誤りは_api_usage_と同じ_400_で_訳を_html_で返し_ca
             body.contains(&format!(r#"<p class="why">{why}</p>"#)),
             "{path}: {body}"
         );
-        // 帯は出すので、夜の計器盤へ戻れる。
+        // 帯は出すので、「概要」へ戻れる。
         assert!(body.contains(r#"data-view="dashboard""#), "{path}");
     }
 }
@@ -183,7 +183,7 @@ async fn castlist_に聞けなければ_503_で訳を_html_で返す() {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(error_type(&headers), "Unavailable");
     html_headers(&headers, &body);
-    assert!(body.contains("<h1>紙面を描けません</h1>"), "{body}");
+    assert!(body.contains("<h1>レポートを表示できません</h1>"), "{body}");
     assert!(
         body.contains("castlist に聞けません（つながりません）。少し待ってから読み直してください"),
         "{body}"

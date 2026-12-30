@@ -1,4 +1,4 @@
-//! 観測台（`/observatory`）の画面の試験と、夜の計器盤・紙面との行き来。egui_kittest で部品を名で引いて見る（絵の比べはしない）。
+//! 負荷との比較（`/observatory`）の画面の試験と、「概要」・「レポート」との行き来。egui_kittest で部品を名で引いて見る（絵の比べはしない）。
 #![cfg(not(target_arch = "wasm32"))]
 
 mod common;
@@ -124,7 +124,7 @@ const SEARCH: &str = "/observatory?period=7d&project=ai";
 const API: &str = "/api/observatory?period=7d&project=ai";
 
 #[test]
-fn 観測台は_api_observatory_を読み_図と右の板を出す() {
+fn 負荷との比較は_api_observatory_を読み_図と右の板を出す() {
     let harness = opened(SEARCH, API, body(&answer(ready())));
     assert_eq!(
         harness.state().status(),
@@ -136,14 +136,14 @@ fn 観測台は_api_observatory_を読み_図と右の板を出す() {
             load: "ready",
         }
     );
-    // 上の帯は、観測台を選んだ形。期間と班の札も出す。
+    // 上の帯は、「負荷との比較」を選んだ形。期間と班の札も出す。
     let chosen = |label: &str| harness.get_by_label(label).accesskit_node().toggled();
-    assert_eq!(chosen("観測台"), Some(egui::accesskit::Toggled::True));
-    assert_eq!(chosen("夜の計器盤"), Some(egui::accesskit::Toggled::False));
+    assert_eq!(chosen("負荷との比較"), Some(egui::accesskit::Toggled::True));
+    assert_eq!(chosen("概要"), Some(egui::accesskit::Toggled::False));
     assert_eq!(chosen("7 日"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("ai"), Some(egui::accesskit::Toggled::True));
     // 図（額・トークン・load・セッションの帯）と、右の板（castlist が読み始めた時刻のあたりの値と、その束ねに行の在ったセッション）。
-    harness.get_by_label("観測台の図（額・トークン・load・セッション 4 個）");
+    harness.get_by_label("負荷との比較の図（額・トークン・load・セッション 4 個）");
     harness.get_by_label("額とトークンは 1 時間ごと・load は 10 分ごと（UTC の境で揃える）");
     harness.get_by_label("12-26 18:30 のあたり");
     harness.get_by_label("額（1 時間あたり）");
@@ -171,14 +171,14 @@ fn load_を読めなくても_ほかの節は出す() {
     let harness = opened(SEARCH, API, body(&answer(Section::Failed(why))));
     let status = harness.state().status();
     assert_eq!((status.usage, status.load), ("ready", "failed"));
-    harness.get_by_label("観測台の図（額・トークン・load・セッション 4 個）");
+    harness.get_by_label("負荷との比較の図（額・トークン・load・セッション 4 個）");
     harness.get_by_label("$2.30/時");
     // load の値は出せない。
     harness.get_by_label("—");
 }
 
 #[test]
-fn 観測台の読みが断られたら_訳と読み直すを出す() {
+fn 負荷との比較の読みが断られたら_訳と読み直すを出す() {
     let mut harness = opened(SEARCH, API, Err(Failure::Unreachable));
     assert_eq!(harness.state().status().usage, "failed");
     harness.get_by_label("server に届きません");
@@ -189,7 +189,7 @@ fn 観測台の読みが断られたら_訳と読み直すを出す() {
 }
 
 #[test]
-fn 夜の計器盤から観測台へ_引数のまま移り_紙面と計器盤へ戻れる() {
+fn 概要から負荷との比較へ_引数のまま移り_レポートと概要へ戻れる() {
     let mut app = App::new(Lang::Ja, "?period=7d&project=ai");
     common::answer_fetch(
         &mut app,
@@ -197,7 +197,7 @@ fn 夜の計器盤から観測台へ_引数のまま移り_紙面と計器盤へ
         Err(Failure::Unreachable),
     );
     let mut harness = harness(app);
-    harness.get_by_label("観測台").click();
+    harness.get_by_label("負荷との比較").click();
     harness.run();
     let effects = harness.state_mut().take_effects();
     assert_eq!(effects[0], Effect::Push(SEARCH.into()));
@@ -207,7 +207,7 @@ fn 夜の計器盤から観測台へ_引数のまま移り_紙面と計器盤へ
     );
     assert_eq!(harness.state().status().view, "observatory");
 
-    // 観測台の札（期間）を押すと、観測台の URL のまま替える。
+    // 「負荷との比較」の札（期間）を押すと、「負荷との比較」の URL のまま替える。
     harness.get_by_label("24 時間").click();
     harness.run();
     let effects = harness.state_mut().take_effects();
@@ -216,14 +216,14 @@ fn 夜の計器盤から観測台へ_引数のまま移り_紙面と計器盤へ
         Effect::Push("/observatory?period=24h&project=ai".into())
     );
 
-    harness.get_by_label("紙面").click();
+    harness.get_by_label("レポート").click();
     harness.run();
     assert_eq!(
         harness.state_mut().take_effects(),
         [Effect::Open("/paper?period=24h&project=ai".into())]
     );
 
-    harness.get_by_label("夜の計器盤").click();
+    harness.get_by_label("概要").click();
     harness.run();
     let effects = harness.state_mut().take_effects();
     assert_eq!(effects[0], Effect::Push("/?period=24h&project=ai".into()));
@@ -232,7 +232,7 @@ fn 夜の計器盤から観測台へ_引数のまま移り_紙面と計器盤へ
 }
 
 #[test]
-fn セッションの画面から観測台へは_session_を外す() {
+fn セッションの画面から負荷との比較へは_session_を外す() {
     let search = format!("?session={SE1}&period=7d");
     let mut app = App::new(Lang::Ja, &search);
     common::answer_fetch(
@@ -241,7 +241,7 @@ fn セッションの画面から観測台へは_session_を外す() {
         Err(Failure::Unreachable),
     );
     let mut harness = harness(app);
-    harness.get_by_label("観測台").click();
+    harness.get_by_label("負荷との比較").click();
     harness.run();
     let effects = harness.state_mut().take_effects();
     assert_eq!(effects[0], Effect::Push("/observatory?period=7d".into()));

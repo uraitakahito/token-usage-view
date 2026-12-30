@@ -1,4 +1,4 @@
-// 夜の計器盤（/）とセッションの画面（/?session=<id>）が、偽の castlist（e2e/stub.mjs）から読んで、本物のブラウザで起きる。
+// 「概要」（/）とセッションの画面（/?session=<id>）が、偽の castlist（e2e/stub.mjs）から読んで、本物のブラウザで起きる。
 // 画面は canvas 1 枚なので、見るのは `data-` の欄と、画面が読んだ API の答え。
 import { expect, test } from '@playwright/test';
 import { body, collectProblems, openReady } from './helpers';
@@ -18,7 +18,7 @@ for (const { url, asked, view, period } of [
   { url: '/?period=7d&project=ai', asked: `${API}?period=7d&project=ai`, view: 'dashboard', period: '7d' },
   { url: `/?session=${SESSION}`, asked: `${API}?session=${SESSION}`, view: 'session', period: '30d' },
 ]) {
-  test(`${url} を開くと、${asked} を読んで計器盤が起きる（console の誤りと CSP の違反は 0）`, async ({ page }) => {
+  test(`${url} を開くと、${asked} を読んで「概要」が起きる（console の誤りと CSP の違反は 0）`, async ({ page }) => {
     const problems = collectProblems(page);
     const answer = answerOf(page, asked);
     await openReady(page, url);

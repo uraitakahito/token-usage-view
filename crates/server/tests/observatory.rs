@@ -1,4 +1,4 @@
-//! `GET /api/observatory`: 観測台。束ねと点の間の細かい決まりは core の試験が見る。ここは、castlist と Prometheus への問い・
+//! `GET /api/observatory`: 「負荷との比較」。束ねと点の間の細かい決まりは core の試験が見る。ここは、castlist と Prometheus への問い・
 //! 答えの形・Prometheus が無い／落ちた／誤りを返した時の load の節・引数の誤り・`/observatory` の画面を見る。
 mod common;
 
@@ -310,7 +310,7 @@ async fn 引数の誤りは_api_usage_と同じ_400_で_どちらにも聞かな
 }
 
 #[tokio::test]
-async fn 観測台の画面は_夜の計器盤と同じ_html_を配る() {
+async fn 負荷との比較の画面は_概要と同じ_html_を配る() {
     let app = common::app();
     let (status, headers, body) = send(&app, get("/observatory")).await;
     let (_, _, index) = send(&app, get("/")).await;

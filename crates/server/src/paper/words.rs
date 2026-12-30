@@ -1,4 +1,4 @@
-//! 紙面の字（日本語と英語）。画面（`crates/app`）と同じ訳の file（`crates/app/locales/<言語>/main.ftl`）を埋め込み、鍵で引く。
+//! レポートの字（日本語と英語）。画面（`crates/app`）と同じ訳の file（`crates/app/locales/<言語>/main.ftl`）を埋め込み、鍵で引く。
 //!
 //! - 言語は、問いの `Accept-Language` の初めの言葉で決める（[`Lang::from_header`]。画面がブラウザの言葉で決めるのと同じ決まり:
 //!   `ja` で始まれば日本語、ほかは英語）。
@@ -10,7 +10,7 @@ use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
 use token_usage_view_core::text::{Arg, Text};
 
-/// 紙面の言語。
+/// レポートの言語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     Ja,
@@ -153,8 +153,8 @@ mod tests {
     #[test]
     fn 画面と同じ訳の_file_から引き_答えの訳の中の訳も組む() {
         let (ja, en) = (Words { lang: Lang::Ja }, Words { lang: Lang::En });
-        assert_eq!(ja.t("view-paper"), "紙面");
-        assert_eq!(en.t("view-paper"), "Paper");
+        assert_eq!(ja.t("view-paper"), "レポート");
+        assert_eq!(en.t("view-paper"), "Report");
         let why = Text::new("upstream-failed")
             .with("service", "castlist")
             .with("why", Text::new("upstream-slow"));

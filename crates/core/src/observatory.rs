@@ -1,4 +1,4 @@
-//! 観測台（`/observatory`）: 額・トークン・host の load・セッションの帯を、同じ時間の軸で重ねる見方の、答えの型と計算。
+//! 負荷との比較（`/observatory`）: 額・トークン・host の load・セッションの帯を、同じ時間の軸で重ねる見方の、答えの型と計算。
 //!
 //! - 時刻は、どれも UTC の UNIX の秒（`/api/usage` のミリ秒と違う。load を読む Prometheus の時刻に揃える）。
 //! - load の点の間（[`step`]）は、期間の点が [`MAX_POINTS`] を越えない、いちばん短い [`STEPS`] の長さ（24 時間なら 60 秒）。
@@ -18,7 +18,7 @@ use crate::usage::{Cut, Row, Session};
 
 /// 画面が読む道。
 pub const API: &str = "/api/observatory";
-/// 画面の path（夜の計器盤と同じ画面の 2 枚目）。
+/// 画面の path（「概要」と同じ画面の 2 枚目）。
 pub const PATH: &str = "/observatory";
 
 /// load の点の数の上限（期間 1 つで）。

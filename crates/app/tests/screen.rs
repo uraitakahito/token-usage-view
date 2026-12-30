@@ -165,7 +165,7 @@ fn usage(session: Option<Section<SessionHead>>) -> Usage {
                 line(SE1, "ai-118-swe.1", 6_400_000 + 10_000),
                 line("s-2", "tpm/ai", 3_490_000 + 6_400_000),
             ],
-            // 額の流れは紙面だけが描く（計器盤は使わない）。
+            // 額の流れはレポートだけが描く（「概要」は使わない）。
             flows: Vec::new(),
             long: Long {
                 models: vec![Model {
@@ -196,12 +196,12 @@ fn 上の帯に題と版と_3_つの見方を出し_どれも押せる() {
         (
             Lang::Ja,
             format!("版 {VERSION}"),
-            ["夜の計器盤", "紙面", "観測台"],
+            ["概要", "レポート", "負荷との比較"],
         ),
         (
             Lang::En,
             format!("Version {VERSION}"),
-            ["Night dashboard", "Paper", "Observatory"],
+            ["Overview", "Report", "Load comparison"],
         ),
     ] {
         let mut app = App::new(lang, "");
@@ -234,7 +234,7 @@ fn 上の帯に題と版と_3_つの見方を出し_どれも押せる() {
 }
 
 #[test]
-fn 計器盤は札と図と役割と表と割増を出す() {
+fn 概要は札と図と役割と表と割増を出す() {
     let harness = opened("", "/api/usage", body(&usage(None)));
     assert_eq!(harness.state().status().usage, "ready");
     // 文脈の伸びの図は、セッションの画面だけ。
@@ -304,14 +304,14 @@ fn 期間と班の札を押すと_url_を替えて読み直す() {
 }
 
 #[test]
-fn 紙面を押すと_今の引数のまま紙面の頁を開く() {
+fn レポートを押すと_今の引数のままレポートの頁を開く() {
     let search = "?period=7d&project=ai";
     let mut harness = opened(
         search,
         "/api/usage?period=7d&project=ai",
         body(&usage(None)),
     );
-    harness.get_by_label("紙面").click();
+    harness.get_by_label("レポート").click();
     harness.run();
     assert_eq!(
         harness.state_mut().take_effects(),
@@ -340,7 +340,7 @@ fn 読めなければ訳と読み直すを出す() {
 }
 
 #[test]
-fn セッションの画面は頭に名とラベルを出し_戻る札で計器盤へ() {
+fn セッションの画面は頭に名とラベルを出し_戻る札で概要へ() {
     let head = SessionHead {
         id: SE1.into(),
         name: "ai-118-swe.1".into(),
@@ -385,7 +385,7 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で計器�
     assert_eq!(chosen("30 日"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("24 時間"), Some(egui::accesskit::Toggled::False));
     assert!(harness.query_by_label("みな").is_none());
-    harness.get_by_label("← 夜の計器盤へ戻る").click();
+    harness.get_by_label("← 概要へ戻る").click();
     harness.run();
     assert_eq!(
         harness.state_mut().take_effects()[0],

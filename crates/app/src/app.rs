@@ -1,9 +1,9 @@
 //! 画面の全部の状態と、描く所。
 //!
 //! HTTP・URL・ブラウザには触れない。頼みたいことは [`Effect`] で出し、外（ブラウザの入口 `web.rs` か、試験）が行う。
-//! 見方は URL の path で決める（`/` は夜の計器盤、`/observatory` は観測台。同じ画面の 2 枚）。画面の URL の引数（`period`・`from`・
-//! `to`・`project`・`session`）は、そのまま夜の計器盤は `GET /api/usage` に、観測台は `GET /api/observatory` に渡す（確かめるのは
-//! server）。2 つの見方の間は、引数のまま（観測台へは `session` を外して）履歴に積んで移る。
+//! 見方は URL の path で決める（`/` は「概要」、`/observatory` は「負荷との比較」。同じ画面の 2 枚）。画面の URL の引数（`period`・`from`・
+//! `to`・`project`・`session`）は、そのまま「概要」は `GET /api/usage` に、「負荷との比較」は `GET /api/observatory` に渡す（確かめるのは
+//! server）。2 つの見方の間は、引数のまま（「負荷との比較」へは `session` を外して）履歴に積んで移る。
 use egui::{Button, CentralPanel, Panel, RichText, ScrollArea, Ui};
 use token_usage_view_core::observatory::{self as obs, Observatory};
 use token_usage_view_core::period::Window;
@@ -42,13 +42,13 @@ pub struct Status {
     pub lang: &'static str,
     /// 見方（`dashboard`・`session`・`observatory`）。
     pub view: &'static str,
-    /// 見方が読む物（夜の計器盤は `/api/usage`、観測台は `/api/observatory`）の読み（`loading`・`ready`・`failed`）。
+    /// 見方が読む物（「概要」は `/api/usage`、「負荷との比較」は `/api/observatory`）の読み（`loading`・`ready`・`failed`）。
     pub usage: &'static str,
-    /// 観測台の load の節（`ready`・`failed`。観測台でない・まだ読めていなければ空）。
+    /// 「負荷との比較」の load の節（`ready`・`failed`。「負荷との比較」でない・まだ読めていなければ空）。
     pub load: &'static str,
 }
 
-/// 見方（画面の 2 枚。紙面は server が返す別の頁）。
+/// 見方（画面の 2 枚。レポートは server が返す別の頁）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
     Dashboard,
@@ -56,7 +56,7 @@ enum View {
 }
 
 impl View {
-    /// URL の path から（知らない path は夜の計器盤）。
+    /// URL の path から（知らない path は「概要」）。
     fn of(path: &str) -> Self {
         if path == obs::PATH {
             Self::Observatory
@@ -73,7 +73,7 @@ impl View {
     }
 }
 
-/// 観測台へ渡す引数（観測台は `session` を受けないので外す）。
+/// 「負荷との比較」へ渡す引数（「負荷との比較」は `session` を受けないので外す）。
 fn without_session(pairs: &Pairs) -> Pairs {
     pairs
         .iter()
@@ -194,9 +194,9 @@ impl App {
         }
     }
 
-    /// 描く: 上の帯に製品の名と版と 3 つの見方の名、その下に今の見方（夜の計器盤（セッションの画面なら、そのセッションだけの
-    /// 計器盤）か観測台）。紙面（`/paper`）を押すと、今の URL の引数のまま紙面へ移る（server の頁を開く）。夜の計器盤と観測台の
-    /// 間は、引数のまま履歴に積んで移る（観測台へは `session` を外す）。
+    /// 描く: 上の帯に製品の名と版と 3 つの見方の名、その下に今の見方（「概要」（セッションの画面なら、そのセッションだけの
+    /// 概要）か「負荷との比較」）。レポート（`/paper`）を押すと、今の URL の引数のままレポートへ移る（server の頁を開く）。「概要」と「負荷との比較」の
+    /// 間は、引数のまま履歴に積んで移る（「負荷との比較」へは `session` を外す）。
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set(self.lang);
         let mut asks = Vec::new();
@@ -208,7 +208,7 @@ impl App {
                 ui.label(RichText::new(version).small().color(theme::MUTE));
                 ui.separator();
                 let watching = self.view == View::Observatory;
-                // 夜の計器盤。セッションの画面からは、押すと計器盤へ戻る。観測台からは、引数のまま計器盤へ。
+                // 「概要」。セッションの画面からは、押すと「概要」へ戻る。「負荷との比較」からは、引数のまま「概要」へ。
                 let dashboard = ui.add(Button::selectable(!watching, t("view-dashboard")));
                 if dashboard.clicked() {
                     if watching {

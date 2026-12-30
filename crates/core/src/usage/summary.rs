@@ -90,7 +90,7 @@ pub struct Line {
     pub costs: Costs,
 }
 
-/// 額の流れの 1 筋（model・役割・課題の組ごとの額。紙面の帯の図が使う）。
+/// 額の流れの 1 筋（model・役割・課題の組ごとの額。レポートの帯の図が使う）。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flow {

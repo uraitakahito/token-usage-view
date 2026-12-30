@@ -19,9 +19,9 @@ use crate::section::Section;
 
 /// 画面が読む道。
 pub const API: &str = "/api/usage";
-/// 画面の path（計器盤も、セッションの画面も）。
+/// 画面の path（「概要」も、セッションの画面も）。
 pub const PATH: &str = "/";
-/// 紙面の path（server が HTML を返す。引数は [`API`] と同じ）。
+/// レポートの path（server が HTML を返す。引数は [`API`] と同じ）。
 pub const PAPER: &str = "/paper";
 
 /// 班・役割・課題を読むラベルの鍵。
@@ -163,7 +163,7 @@ pub struct LongCount {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub session_id: String,
-    /// 区間の初めの時刻（castlist の `fromAt`。観測台のセッションの帯の始まりに使う）。
+    /// 区間の初めの時刻（castlist の `fromAt`。「負荷との比較」のセッションの帯の始まりに使う）。
     pub from_at: i64,
     /// 区間の終わりの時刻（castlist の `toAt`。期間と刻みは、この時刻で決める）。
     pub to_at: i64,
@@ -244,7 +244,7 @@ pub struct Usage {
     pub cut: Option<Cut>,
     /// 絞った班（無ければ、みな）。
     pub project: Option<String>,
-    /// セッションの画面なら、その頭（castlist に聞けなければ訳）。計器盤なら無い。
+    /// セッションの画面なら、その頭（castlist に聞けなければ訳）。「概要」なら無い。
     pub session: Option<Section<SessionHead>>,
     /// 前の期間（セッションの画面には無い）。
     pub previous: Option<Section<Previous>>,

@@ -1,4 +1,4 @@
-//! 夜の計器盤: 上に期間と班の札、札 4 枚（額・トークン・cache 読みの割合・セッションとリクエスト。前の期間との差）、
+//! 「概要」: 上に期間と班の札、札 4 枚（額・トークン・cache 読みの割合・セッションとリクエスト。前の期間との差）、
 //! model ごとに重ねた額の移りと役割ごとの棒、セッションごとの表（トークンの内訳の帯。押すと額の内訳）、課題ごとと長い入力の割増。
 //! セッションの画面（`/?session=<id>`）は、頭にセッションの名とラベルを出し、ほかは同じ形でそのセッションだけを出す。
 use egui::{Align, Button, Label, Layout, RichText, Sense, Ui, vec2};
@@ -43,7 +43,7 @@ fn period_name(period: Period) -> String {
 }
 
 /// 上の行: 期間と班の札（セッションの画面は、戻る札と期間の札）。班の候補 `projects` は、いちばん後に読めた答えの物。
-/// `custom` は、`from`・`to` で直に決めた期間（読めた答えの物。ミリ秒）。夜の計器盤と観測台の両方が使う。
+/// `custom` は、`from`・`to` で直に決めた期間（読めた答えの物。ミリ秒）。「概要」と「負荷との比較」の両方が使う。
 pub fn filters(
     ui: &mut Ui,
     query: &Pairs,
@@ -104,7 +104,7 @@ pub fn filters(
     ui.add_space(6.0);
 }
 
-/// 計器盤の全部。
+/// 「概要」の全部。
 pub fn show(ui: &mut Ui, usage: &Usage, opened: Option<&str>, asks: &mut Vec<Ask>) {
     notes(ui, usage);
     if let Some(head) = &usage.session {
@@ -161,7 +161,7 @@ fn notes(ui: &mut Ui, usage: &Usage) {
     });
 }
 
-/// castlist が読み始めた時刻（`as_of`。ミリ秒）と、行を読み切れなかった訳（観測台も使う）。
+/// castlist が読み始めた時刻（`as_of`。ミリ秒）と、行を読み切れなかった訳（「負荷との比較」も使う）。
 pub fn read_notes(ui: &mut Ui, as_of: i64, read: usize, cut: Option<Cut>) {
     note(ui, t_with("as-of", [("time", clock::local(as_of).into())]));
     let read = count(i64::try_from(read).unwrap_or(i64::MAX));
@@ -205,7 +205,7 @@ fn session_head(ui: &mut Ui, head: &Section<SessionHead>) {
                     ],
                 );
                 ui.label(setting);
-                // 班・役割・課題（計器盤の表と同じ決まりで、server が読んだ物）。
+                // 班・役割・課題（「概要」の表と同じ決まりで、server が読んだ物）。
                 let or_none =
                     |value: &Option<String>| value.clone().unwrap_or_else(|| none.clone());
                 ui.label(t_with(

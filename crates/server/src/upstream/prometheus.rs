@@ -1,4 +1,4 @@
-//! host の負荷の Prometheus を呼ぶ所（決まりは [`super`]。観測台の load だけ）。HTTP API の `GET /api/v1/query_range` で、
+//! host の負荷の Prometheus を呼ぶ所（決まりは [`super`]。「負荷との比較」の load だけ）。HTTP API の `GET /api/v1/query_range` で、
 //! `node_load1`（job `node`）を読む。
 //!
 //! - 送る問いの字（[`QUERY`]）は、ここで決めた物だけ。画面の引数から組まない（引数から作るのは、時刻と点の間の数だけ）。

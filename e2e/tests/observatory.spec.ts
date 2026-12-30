@@ -1,11 +1,11 @@
-// 観測台（/observatory）が、偽の castlist と偽の Prometheus（e2e/stub.mjs）から読んで、本物のブラウザで起きる。
-// 画面は canvas 1 枚なので、見るのは `data-` の欄と、画面が読んだ API の答え。紙面の帯の link から入り、引数を引き継ぐことも見る。
+// 「負荷との比較」（/observatory）が、偽の castlist と偽の Prometheus（e2e/stub.mjs）から読んで、本物のブラウザで起きる。
+// 画面は canvas 1 枚なので、見るのは `data-` の欄と、画面が読んだ API の答え。レポートの帯の link から入り、引数を引き継ぐことも見る。
 import { expect, test } from '@playwright/test';
 import { body, collectProblems } from './helpers';
 
 const ARGS = 'period=7d&project=ai';
 
-test(`紙面の帯から /observatory?${ARGS} へ移ると、/api/observatory を読んで額・トークン・load・セッションを出す（console の誤りと CSP の違反は 0）`, async ({
+test(`レポートの帯から /observatory?${ARGS} へ移ると、/api/observatory を読んで額・トークン・load・セッションを出す（console の誤りと CSP の違反は 0）`, async ({
   page,
 }) => {
   const problems = collectProblems(page);

@@ -5,12 +5,12 @@
 //!   2 つの決め方は重ねない。
 //! - 班（`project`）は、班の見せる名（folder の終わりの名）か path（ラベル `tpm.project` の値）。castlist には渡さず、引いた行を
 //!   ここで絞る（絞っても班の候補が減らないように。[`labels::project_matches`]）。
-//! - 計器盤は、前の期間（[`period::previous`]。今の期間の過ぎた分と同じだけ）の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
+//! - 「概要」は、前の期間（[`period::previous`]。今の期間の過ぎた分と同じだけ）の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
 //! - セッションの画面（`session`）は、そのセッションの行（castlist の `ListUsage` の `sessionId`）と、セッションの頭
 //!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。頭からは自動の圧縮の窓（ラベルと CLI）と
 //!   期間の内の要約の時刻（出来事）を、行からは文脈の伸びの図の分（[`context`]）を作る。
 //! - 期間の行を引けなければ、誤りの答え（[`crate::errors::Refusal`]）。答えは控えない（聞かれるたびに聞き直す）。
-//! - 紙面（`/paper`。[`crate::paper`]）も、同じ引数を [`read`] で読み、同じ答えから描く（2 つの見方の数が揃う）。
+//! - レポート（`/paper`。[`crate::paper`]）も、同じ引数を [`read`] で読み、同じ答えから描く（2 つの見方の数が揃う）。
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -126,7 +126,7 @@ pub async fn read(upstreams: &Upstreams, uri: &Uri) -> Result<Usage, Refusal> {
     })
 }
 
-/// 期間。`from`・`to` が在れば、それ（期間の名は無い）。無ければ `period`（既定は、計器盤は 24 時間・セッションの画面は 30 日）。
+/// 期間。`from`・`to` が在れば、それ（期間の名は無い）。無ければ `period`（既定は、「概要」は 24 時間・セッションの画面は 30 日）。
 pub(crate) fn choose(
     params: &Params,
     now: i64,
@@ -239,7 +239,7 @@ fn row(row: &castlist_client::types::Usage) -> Row {
 /// セッションの画面の頭。
 fn heading(out: GetSessionOutput, window: Window) -> SessionHead {
     let map: BTreeMap<String, String> = out.labels.into_iter().collect();
-    // 班・役割・課題は、計器盤と同じ決まりで読む（人のセッションは課題を持たない）。
+    // 班・役割・課題は、「概要」と同じ決まりで読む（人のセッションは課題を持たない）。
     let project = labels::project(&map).map(|path| labels::project_name(path).to_owned());
     let role = labels::role(&out.name, &map).map(str::to_owned);
     let subject = labels::subject(&out.name, &map, Some(&out.kind)).map(str::to_owned);

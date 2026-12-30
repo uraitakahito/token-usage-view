@@ -3,8 +3,8 @@
 //! 今あるのは: 設定（[`config`]）・アクセス制御の層（`guard.rs`）・`/healthz`・画面を配るパス（`/` と、その script・style・wasm・
 //! tab の印。`web.rs`）・画面と一緒に配る物の許しの文（`/licenses/<名>`。`licenses.rs`）・画面が読むパス（`/api/usage`。
 //! `usage.rs`。castlist の使用量の行を読んで、芯の計算で画面の形にして返す。呼ぶ所は `upstream.rs`。引数は `params.rs`）・
-//! 紙面（`/paper`。`paper.rs`。同じ答えから HTML と SVG を組んで返す）・観測台の読む道（`/api/observatory`。`observatory.rs`。
-//! 使用量の行と、host の負荷の Prometheus の load を、同じ時間の軸で返す。観測台の画面は `/` と同じ HTML を `/observatory` で配る）。
+//! レポート（`/paper`。`paper.rs`。同じ答えから HTML と SVG を組んで返す）・「負荷との比較」の読む道（`/api/observatory`。`observatory.rs`。
+//! 使用量の行と、host の負荷の Prometheus の load を、同じ時間の軸で返す。「負荷との比較」の画面は `/` と同じ HTML を `/observatory` で配る）。
 //! data は持たない（読んだ答えも控えない）。鍵も token も持たない。
 pub mod config;
 mod errors;
@@ -40,7 +40,7 @@ pub use crate::licenses::{DEFAULT_DIR as DEFAULT_LICENSES_DIR, HTML_CSP as LICEN
 /// 見えない要素などの位置を `style` 属性に書くため（断ると console に CSP の違反が出る）。
 pub const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-/// 紙面（`/paper`。server が組む HTML）の Content-Security-Policy。script は 1 つも許さない。style は自分の配る
+/// レポート（`/paper`。server が組む HTML）の Content-Security-Policy。script は 1 つも許さない。style は自分の配る
 /// `/paper.css` だけ（inline の `<style>` も `style` 属性も許さない。色と大きさは class と SVG の属性で書く）。
 /// [`guard`] の層は、自分の CSP を付けた答えには [`CSP`] を重ねない。
 pub const PAPER_CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -61,7 +61,7 @@ pub struct Config {
     pub licenses_dir: PathBuf,
     /// castlist の API の聞く先（`http://<host>:<port>`。既定は [`config::DEFAULT_CASTLIST_URL`]）。
     pub castlist: String,
-    /// host の負荷の Prometheus の HTTP API の聞く先（`http://<host>:<port>`。無ければ観測台の load を読まない。既定は無い）。
+    /// host の負荷の Prometheus の HTTP API の聞く先（`http://<host>:<port>`。無ければ「負荷との比較」の load を読まない。既定は無い）。
     pub prometheus: Option<String>,
 }
 
@@ -119,7 +119,7 @@ pub fn app_with(config: Config) -> Router {
             token_usage_view_core::usage::PAPER,
             get(paper::paper).with_state(upstreams),
         )
-        // 観測台は、夜の計器盤と同じ画面（同じ HTML と wasm）の 2 枚目。画面が path で見方を選ぶ。
+        // 「負荷との比較」は、「概要」と同じ画面（同じ HTML と wasm）の 2 枚目。画面が path で見方を選ぶ。
         .route(
             token_usage_view_core::observatory::PATH,
             get(|headers: HeaderMap| web::serve(web::INDEX, headers)),
