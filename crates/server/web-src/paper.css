@@ -1,5 +1,5 @@
-/* 紙面（/paper）の style。明るい紙の地に、字が主の頁。server が組む HTML と inline の SVG の class に当てる
-   （紙面の CSP は inline の style を許さないので、色と大きさはみなここに書く）。font は環境の物だけ（外から読まない）。 */
+/* レポート（/paper）の style。明るい紙の地に、字が主の頁。server が組む HTML と inline の SVG の class に当てる
+   （レポートの CSP は inline の style を許さないので、色と大きさはみなここに書く）。font は環境の物だけ（外から読まない）。 */
 :root {
   --paper: #f7f3ea;
   --ink: #1f1c17;

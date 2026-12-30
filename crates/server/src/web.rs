@@ -1,7 +1,7 @@
-//! 画面を配るパス: `/`（HTML。観測台の `/observatory` も同じ HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`と、紙面（`/paper`）の
+//! 画面を配るパス: `/`（HTML。「負荷との比較」の `/observatory` も同じ HTML）・`/app.css`・`/boot.js`・`/favicon.svg`・`/screen.js`・`/screen_bg.wasm`と、レポート（`/paper`）の
 //! style の `/paper.css`。
 //!
-//! 配る file は、binary に埋め込む。HTML・CSS（紙面の物も）・起こす script・tab の印は `web-src/` の物。`screen.js` と `screen_bg.wasm` は、
+//! 配る file は、binary に埋め込む。HTML・CSS（レポートの物も）・起こす script・tab の印は `web-src/` の物。`screen.js` と `screen_bg.wasm` は、
 //! 画面の crate を build した物（`ci/build-web.sh` が `web/` に置く）で、無ければ `build.rs` が代わりの物を用意する（[`KIND`]）。
 //! どれも `Cache-Control: no-cache` と、中身の写し（SHA-256 の頭）の `ETag` を付け、`If-None-Match` が合えば 304 で返す
 //! （ブラウザは毎回確かめ、変わっていなければ本文を取り直さない）。
@@ -24,7 +24,7 @@ pub(crate) struct Asset {
     pub(crate) body: &'static [u8],
 }
 
-/// 画面の入口の HTML（`/`。観測台の `/observatory` も同じ物を配る）の、[`ASSETS`] の中の番号。
+/// 画面の入口の HTML（`/`。「負荷との比較」の `/observatory` も同じ物を配る）の、[`ASSETS`] の中の番号。
 pub(crate) const INDEX: usize = 0;
 
 /// 配る file。
@@ -61,7 +61,7 @@ pub(crate) const ASSETS: [Asset; 7] = [
         content_type: "application/wasm",
         body: include_bytes!(concat!(env!("OUT_DIR"), "/screen_bg.wasm")),
     },
-    // 紙面（`/paper`）の style。紙面の CSP は inline の style を許さないので、file で配る。
+    // レポート（`/paper`）の style。レポートの CSP は inline の style を許さないので、file で配る。
     Asset {
         path: "/paper.css",
         content_type: "text/css; charset=utf-8",

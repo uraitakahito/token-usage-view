@@ -4,10 +4,10 @@
 
 | 道 | 中身 |
 |---|---|
-| `GET /api/usage` | 使用量（夜の計器盤と、セッションの画面）。下の節 |
-| `GET /api/observatory` | 観測台（使用量を時刻で束ねた額とトークン・セッションの帯・host の load）。下の節 |
-| `GET /paper` | 紙面（HTML）。引数は `/api/usage` と同じ。下の「紙面の道」 |
-| `GET /observatory` | 観測台の画面（`/` と同じ HTML。画面が path で見方を選ぶ） |
+| `GET /api/usage` | 使用量（「概要」と、セッションの画面）。下の節 |
+| `GET /api/observatory` | 負荷との比較（使用量を時刻で束ねた額とトークン・セッションの帯・host の load）。下の節 |
+| `GET /paper` | レポート（HTML）。引数は `/api/usage` と同じ。下の「レポートの道」 |
+| `GET /observatory` | 「負荷との比較」の画面（`/` と同じ HTML。画面が path で見方を選ぶ） |
 | `GET /healthz` | token-usage-view 自身が生きているか（版・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
 | `GET /licenses/<名>` | 画面と一緒に配る物の許しの文 |
 
@@ -20,9 +20,9 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 | `period` | 期間の長さ: `24h`・`7d`・`30d`。期間の終わりは、今を時の境に切り上げた時刻 | `24h`（`session` を付けた時は `30d`） |
 | `from`・`to` | 期間を直に決める（RFC 3339 の時刻。2 つとも付ける。`from <= toAt < to`。31 日まで）。`period` とは重ねない | 無い |
 | `project` | 班で絞る。値は班の見せる名（答えの `tally.projects[].name`。ラベル `tpm.project` の path の、folder の終わりの名）か、path そのもの。終わりの名が重なる班が在れば、終わりの名ではそのみなに当たる（候補の名は path になるので、画面の札は path を渡す）。castlist には渡さず、引いた行を server が絞る（絞っても班の候補は減らない）。答えの `project` は、受けた値のまま | 無い（みな） |
-| `session` | castlist のセッションの id（小文字の UUID。castlist の定義の `SessionId` の形。違えば castlist に聞かずに 400）。そのセッションの行だけ（castlist の `ListUsage` の `sessionId`）を読み、頭（名・ラベル・model・effort・CLI・自動の圧縮の窓・要約の時刻）を castlist の `GetSession` で引く | 無い（計器盤） |
+| `session` | castlist のセッションの id（小文字の UUID。castlist の定義の `SessionId` の形。違えば castlist に聞かずに 400）。そのセッションの行だけ（castlist の `ListUsage` の `sessionId`）を読み、頭（名・ラベル・model・effort・CLI・自動の圧縮の窓・要約の時刻）を castlist の `GetSession` で引く | 無い（「概要」） |
 
-- 計器盤（`session` の無い時）は、前の期間の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間は、期間の長さだけ前へずらし、今の期間の過ぎた所と同じだけで切る（始まり = 期間の始まり − 長さ、終わり = 今 − 長さ。期間の終わりは時の境に切り上げた時刻で、まだ来ていない時間を含むため。過ぎ切った期間を `from`・`to` で決めた時は、すぐ前の同じ長さ）。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面と、まだ始まっていない期間（`from` が今より後。前の期間の長さが 0 になる）では聞かず、`previous` は `null`。
+- 「概要」（`session` の無い時）は、前の期間の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間は、期間の長さだけ前へずらし、今の期間の過ぎた所と同じだけで切る（始まり = 期間の始まり − 長さ、終わり = 今 − 長さ。期間の終わりは時の境に切り上げた時刻で、まだ来ていない時間を含むため。過ぎ切った期間を `from`・`to` で決めた時は、すぐ前の同じ長さ）。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面と、まだ始まっていない期間（`from` が今より後。前の期間の長さが 0 になる）では聞かず、`previous` は `null`。
 - セッションの頭を引けなくても（castlist に無い id は訳 `session-unknown`）、行は返す。
 - 期間の行を聞けなければ、下の「誤りの答え」（503 `Unavailable`。castlist が引数を断れば 400 `ValidationException`）。
 
@@ -62,7 +62,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   - `project`・`role`・`subject`: 班の見せる名（folder の終わりの名）・役割・課題。下の「役割と課題の決まり」で読む（人（`kind` が `human`）のセッションは課題を持たない）。
   - `window`: 自動の圧縮の窓 `{"tokens", "set"}`。Claude Code（`cli` が `claude`）のセッションだけ。ラベル `tpm.compact-window`（トークンの数）が在れば `set` が `true`、無い・読めなければ既定の 400,000 の推し（`set` が `false`）。
   - `compactions`: 期間の内の要約（castlist の出来事 `compacted`）`[{"at", "tokens": [前, 後] | null}]`（時刻の順）。前と後のトークンの数は、出来事の詳しい記録の `preTokens`・`postTokens`。
-- `context` は、セッションの画面の時だけ、文脈の伸びの図の分 `{"peaks": [{"at", "tokens"}], "line": {"model", "tokens", "terms"} | null, "hours": [時刻]}`（計器盤では `null`）。
+- `context` は、セッションの画面の時だけ、文脈の伸びの図の分 `{"peaks": [{"at", "tokens"}], "line": {"model", "tokens", "terms"} | null, "hours": [時刻]}`（「概要」では `null`）。
   - `peaks`: 時ごとの、main の API リクエスト（subagent の行は数えない）のいちばん大きい total input tokens（castlist の行の `peakTotalInputTokens`。`at` は時の初め。行の無い時は入れない）。
   - `line`: 長い入力の割増の境（境の在る model の行が在る時。行の `longThresholdTokens` を表の値より先に）。`hours`: 割増のリクエストの在った時。
 - `tally`（期間の内で、班で絞った行。期間は行の `toAt` で決める）:
@@ -72,7 +72,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   - `projects`: 班の候補（期間の内に行のあるセッションの、ラベル `tpm.project` の path ごと。セッションの多い順）。`name` は folder の終わりの名（`/work/projects/ai` → `ai`）で、ほかの班と終わりの名が重なる班は path。`path` はラベルの値。
   - `roles`・`subjects`: 役割ごと・課題ごと（額の大きい順。読めないセッションは `name` が `null`）。下の「役割と課題の決まり」で読む。
   - `sessions`: セッションごと（額の大きい順）。`model` は額のいちばん大きい model、`effort` はいちばん後の行の effort。
-  - `flows`: 額の流れ。行の model（「ほか」に束ねない）・役割・課題の組ごとの額（額の大きい順。役割と課題は `roles`・`subjects` と同じ決まりで、読めなければ `null`）。和は `total.cost`。紙面の帯の図が使う。
+  - `flows`: 額の流れ。行の model（「ほか」に束ねない）・役割・課題の組ごとの額（額の大きい順。役割と課題は `roles`・`subjects` と同じ決まりで、読めなければ `null`）。和は `total.cost`。レポートの帯の図が使う。
   - `long`: 長い入力の割増。castlist の行の `longRequestCount`・`longExtraCostMicroUsd`・`longThresholdTokens` の在る行は、その数を足す。無い行は、記録の段（25,000 tokens 刻みの `buckets`）から、model ごとの境と倍の表で数える（`banded` が `true`。近い値）。境をまたぐ段のリクエストは `straddle`、倍が欄ごとに違う model の余分は出せない（`extra` が `null`）。表にも無く欄も無い model は `unknown`。
 
 ### 役割と課題の決まり
@@ -102,7 +102,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 
 ## `GET /api/observatory`
 
-観測台（[画面](screen.md#観測台observatory)）の答え。castlist の使用量の行（`ListUsage`。`/api/usage` と同じ読み方）と、host の負荷の Prometheus の load を並べて聞き、1 つの答えで返す。答えは控えない。
+「負荷との比較」（[画面](screen.md#負荷との比較observatory)）の答え。castlist の使用量の行（`ListUsage`。`/api/usage` と同じ読み方）と、host の負荷の Prometheus の load を並べて聞き、1 つの答えで返す。答えは控えない。
 
 | 引数 | 中身 | 既定 |
 |---|---|---|
@@ -140,9 +140,9 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   - どれも、答えは 200 のまま（ほかの節は出す）。
 - 期間の行を castlist に聞けなければ、`/api/usage` と同じ誤りの答え（503 `Unavailable` など）。
 
-## 紙面の道（`GET /paper`）
+## レポートの道（`GET /paper`）
 
-紙面の HTML（[画面](screen.md#紙面paper)）。引数と、castlist への問いは `/api/usage` と同じで、同じ答え（上の形）から組む。答えは控えない。
+レポートの HTML（[画面](screen.md#レポートpaper)）。引数と、castlist への問いは `/api/usage` と同じで、同じ答え（上の形）から組む。答えは控えない。
 
 - 言葉は、`Accept-Language` の初めの言葉が `ja` で始まれば日本語、ほかは英語（無ければ英語）。字は画面と同じ訳の file から引く。答えに `Vary: Accept-Language` と `Cache-Control: no-store` を付ける。
 - 引数の誤りと castlist に聞けない時は、`/api/usage` と同じ状態（400・503 など）と header `X-Amzn-Errortype` の型の名で、訳を HTML で返す。

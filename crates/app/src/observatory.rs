@@ -1,10 +1,10 @@
-//! 観測台（`/observatory`）: 額の移り・トークンの移り・host の load の線・セッションの帯を、上から同じ時間の軸で重ねる。右の板に、
+//! 負荷との比較（`/observatory`）: 額の移り・トークンの移り・host の load の線・セッションの帯を、上から同じ時間の軸で重ねる。右の板に、
 //! 指した時刻（図に重ねた所。重ねていなければ、行の在るいちばん後の束ね）の額・トークン・load と、その時刻の束ねに行の在った
 //! セッション（束ねの中の額の大きい順と、その額）。
 //!
 //! - 時刻は、答え（`/api/observatory`）のとおり UNIX の秒。字にする時だけミリ秒にする。
 //! - 額は 1 時間あたり、トークンは 1 分あたりに直して描く（束ねの長さに依らない数にする。束ねは期間の初めと終わりで短い）。
-//! - 色は、セッションの帯だけが役割の色（夜の計器盤の役割の印と同じ）。ほかの段は明暗だけで描き、役割の色と取り違えない。
+//! - 色は、セッションの帯だけが役割の色（「概要」の役割の印と同じ）。ほかの段は明暗だけで描き、役割の色と取り違えない。
 //! - load の節を読めない時は、その段に訳だけを出す（ほかの段は描く）。
 use egui::{Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, pos2, vec2};
 use token_usage_view_core::clock;
@@ -88,7 +88,7 @@ pub fn shown(bands: &[Band]) -> Vec<&Band> {
         .collect()
 }
 
-/// 観測台の全部。
+/// 「負荷との比較」の全部。
 pub fn show(ui: &mut Ui, obs: &Observatory) {
     ui.horizontal_wrapped(|ui| {
         read_notes(ui, ms(obs.as_of), obs.read, obs.cut);

@@ -18,7 +18,7 @@ Apple Container（`container` CLI）で、release の image を動かします�
 |---|---|---|
 | `TOKEN_USAGE_VIEW_LISTEN` | 待ち受ける所。port を `0` にすると、空いた port を OS が選び、起きた時の記録の行に出る | `127.0.0.1:8822`（image の中では `0.0.0.0:8822`。image の既定のままでよい） |
 | `TOKEN_USAGE_VIEW_CASTLIST_URL` | castlist の API の聞く先（AI の使用量の行）。`http://<host>:<port>` の形（host は英数字と `.`・`-`、port は 1〜65535。後ろの `/` 1 つは受ける。パス・`https://`・利用者の名は受けない）。画面が `/api/usage`・`/api/observatory` を読むたびに聞く（`ListUsage` と `GetSession`。読むだけ） | `http://127.0.0.1:8802`（container の外で動かす時だけ届く） |
-| `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 観測台の load を読む、host の負荷の Prometheus（machine-metrics）の HTTP API の聞く先。形は上と同じ。観測台が `/api/observatory` を読むたびに `GET /api/v1/query_range` で `node_load1{job="node"}` を聞く（読むだけ） | 無い（load を読まない。観測台の load の段に「設定されていません」の訳を出し、ほかの段は出す） |
+| `TOKEN_USAGE_VIEW_PROMETHEUS_URL` | 「負荷との比較」の load を読む、host の負荷の Prometheus（machine-metrics）の HTTP API の聞く先。形は上と同じ。「負荷との比較」が `/api/observatory` を読むたびに `GET /api/v1/query_range` で `node_load1{job="node"}` を聞く（読むだけ） | 無い（load を読まない。「負荷との比較」の load の段に「設定されていません」の訳を出し、ほかの段は出す） |
 
 - container の中の `127.0.0.1` は container 自身で、host の port には届きません。container で動かす時は、呼ぶ先の container の名で `TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080`・`TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090`（container の中の Prometheus の口）と書きます（既定の network では、Apple Container の DNS が domain `box` の名を答えます。domain の付かない名では届きません）。
 - container の外（手元で試す時）から host の負荷の Prometheus を読むなら、host に出した口 `TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://127.0.0.1:8810` です。
@@ -82,8 +82,8 @@ container start token-usage-view
 1. `container list` で `token-usage-view` が `running`。
 2. `curl -fsS http://127.0.0.1:8822/healthz` が `{"now":"…","status":"ok","version":"<version>","web":"built"}` の中身を返す（`version` が起こした版。**`web` が `built`**: 埋め込んだ画面が build した物。`placeholder` なら、画面の入っていない image）。これは token-usage-view 自身が生きているかで、castlist には聞きません。
 3. `lsof -nP -iTCP:8822 -sTCP:LISTEN` が `127.0.0.1:8822` だけを出す（`*:` で始まる行があれば LAN に開いている）。
-4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に夜の計器盤（期間と班の札・札 4 枚・額の移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080 prometheus=http://machine-metrics.box:9090` です（Prometheus の設定が無ければ `prometheus=-`）。
-5. ブラウザで `http://127.0.0.1:8822/observatory` を開き、観測台の load の段に線が出る（「load を読めません」の訳が出れば、`TOKEN_USAGE_VIEW_PROMETHEUS_URL` と Prometheus の container を見る）。
+4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に「概要」（期間と班の札・札 4 枚・額の移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080 prometheus=http://machine-metrics.box:9090` です（Prometheus の設定が無ければ `prometheus=-`）。
+5. ブラウザで `http://127.0.0.1:8822/observatory` を開き、「負荷との比較」の load の段に線が出る（「load を読めません」の訳が出れば、`TOKEN_USAGE_VIEW_PROMETHEUS_URL` と Prometheus の container を見る）。
 
 ## 決まり
 

@@ -1,16 +1,16 @@
 # 画面の字（日本語）。英語の字は ../en/main.ftl に、同じ鍵で置く（tests/locales.rs が、鍵と変数の名を突き合わせる）。
-# 引数（{ $名 }）は画面が埋める。紙面（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error・load-unset は、server が答えに書く訳の鍵。
+# 引数（{ $名 }）は画面が埋める。レポート（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error・load-unset は、server が答えに書く訳の鍵。
 
 # 画面の頭
 version = 版 { $version }
 
 # 見方（上の帯）
-view-dashboard = 夜の計器盤
-view-paper = 紙面
-view-observatory = 観測台
+view-dashboard = 概要
+view-paper = レポート
+view-observatory = 負荷との比較
 
-# 観測台（/observatory）
-obs-about = 観測台の図（額・トークン・load・セッション { $sessions } 個）
+# 「負荷との比較」（/observatory）
+obs-about = 負荷との比較の図（額・トークン・load・セッション { $sessions } 個）
 obs-grain = 額とトークンは { $bin }ごと・load は { $step }ごと（UTC の境で揃える）
 grain-seconds = { $n } 秒
 grain-minutes = { $n } 分
@@ -41,7 +41,7 @@ period-7d = 7 日
 period-30d = 30 日
 period-chosen = 選んだ期間
 period-custom = { $from } – { $to }
-back = ← 夜の計器盤へ戻る
+back = ← 概要へ戻る
 
 # 読んだ物の注
 loading = 読み込み中
@@ -129,7 +129,7 @@ long-terms-astra = 272,000 tokens を越えると、入力と cache が 2 倍・
 long-banded = 前の行は、記録の段（25,000 tokens 刻み）から数えた近い値
 long-unknown = 割増の分からない model: { $models }
 
-# 紙面（/paper。server が HTML で組む字）
+# レポート（/paper。server が HTML で組む字）
 paper-summary = { $tokens } トークン · { $sessions } セッション · { $requests } リクエスト
 paper-breakdown = トークンの内訳
 paper-share = { $value }（{ $share }）
@@ -141,7 +141,7 @@ paper-col-model = model
 paper-col-sessions = セッション
 paper-col-requests = リクエスト
 paper-col-share = 割合
-paper-failed = 紙面を描けません
+paper-failed = レポートを表示できません
 
 # 並べる字の区切り
 list-separator = ・

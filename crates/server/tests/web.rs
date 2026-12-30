@@ -28,7 +28,7 @@ const ASSETS: [(&str, &str); 7] = [
     ("/favicon.svg", "image/svg+xml"),
     ("/screen.js", "text/javascript; charset=utf-8"),
     ("/screen_bg.wasm", "application/wasm"),
-    // 紙面（/paper）の style。
+    // レポート（/paper）の style。
     ("/paper.css", "text/css; charset=utf-8"),
 ];
 

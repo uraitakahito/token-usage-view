@@ -1,7 +1,7 @@
 //! 呼ぶ先（castlist）。その定義（Smithy）から作った client で呼ぶ（`crates/castlist-client/`）。
 //!
 //! - 呼ぶのは読む操作だけ: castlist の `ListUsage`・`GetSession`（`upstream/castlist.rs`）と、設定が在れば、host の負荷の
-//!   Prometheus の `query_range`（`upstream/prometheus.rs`。観測台の load）。
+//!   Prometheus の `query_range`（`upstream/prometheus.rs`。「負荷との比較」の load）。
 //! - HTTP の client は、TLS の無い HTTP/1.1。呼ぶ先は同じ host の中の `http://` だけなので、TLS を話す crate は build しない。
 //!   接続は使い回さない（1 度ごとにつなぐ。古い接続で落ちて送り直す、が起きない）。
 //! - 待つのは 1 度に [`TIMEOUT`]（つなぐ・送る・答えを読み終えるまでの全部）。送り直さない。

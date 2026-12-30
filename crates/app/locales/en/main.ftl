@@ -1,17 +1,17 @@
 # The screen's text in English. The Japanese text is in ../ja/main.ftl under the same keys (tests/locales.rs checks that
-# both files have the same keys and variables). The screen fills in the arguments ({ $name }). The server also reads this file for the paper (/paper). Keys starting with
+# both files have the same keys and variables). The screen fills in the arguments ({ $name }). The server also reads this file for the report (/paper). Keys starting with
 # upstream-, params-, period- and the keys session-unknown, internal-error and load-unset are written by the server in its answers.
 
 # The header
 version = Version { $version }
 
 # Views (the top bar)
-view-dashboard = Night dashboard
-view-paper = Paper
-view-observatory = Observatory
+view-dashboard = Overview
+view-paper = Report
+view-observatory = Load comparison
 
-# Observatory (/observatory)
-obs-about = Observatory chart (cost, tokens, load and { $sessions } sessions)
+# Load comparison (/observatory)
+obs-about = Load comparison chart (cost, tokens, load and { $sessions } sessions)
 obs-grain = Cost and tokens per { $bin }, load every { $step } (aligned on UTC boundaries)
 grain-seconds = { $n } s
 grain-minutes = { $n } min
@@ -42,7 +42,7 @@ period-7d = 7 days
 period-30d = 30 days
 period-chosen = chosen period
 period-custom = { $from } – { $to }
-back = ← Back to the night dashboard
+back = ← Back to the overview
 
 # Notes on what was read
 loading = Loading
@@ -130,7 +130,7 @@ long-terms-astra = Over 272,000 tokens, input and cache cost 2× and output 1.5�
 long-banded = Older rows are counted from the recorded buckets (25,000 tokens each), so the numbers are close values
 long-unknown = Models with an unknown premium: { $models }
 
-# The paper (/paper; text the server puts in its HTML)
+# The report (/paper; text the server puts in its HTML)
 paper-summary = { $tokens } tokens · { $sessions } sessions · { $requests } requests
 paper-breakdown = Token breakdown
 paper-share = { $value } ({ $share })
@@ -142,7 +142,7 @@ paper-col-model = Model
 paper-col-sessions = Sessions
 paper-col-requests = Requests
 paper-col-share = Share
-paper-failed = Cannot draw the paper
+paper-failed = Cannot show the report
 
 # Separator for lists
 list-separator = { ", " }

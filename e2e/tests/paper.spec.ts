@@ -1,4 +1,4 @@
-// 紙面（/paper）を、偽の castlist（e2e/stub.mjs）を相手に、本物のブラウザで開く。紙面は server が組む HTML と SVG で、
+// レポート（/paper）を、偽の castlist（e2e/stub.mjs）を相手に、本物のブラウザで開く。レポートは server が組む HTML と SVG で、
 // script を持たないので、字は DOM に在る（選んで写せる）。印刷の形（@media print）と、上の帯の link が引数を引き継ぐことも見る。
 import { expect, test } from '@playwright/test';
 import { collectProblems } from './helpers';
@@ -12,7 +12,7 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
   const problems = collectProblems(page);
   const response = await page.goto(`/paper?${ARGS}`);
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle('token-usage-view · 紙面');
+  await expect(page).toHaveTitle('token-usage-view · レポート');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   expect(await page.locator('script').count(), 'script を置かない').toBe(0);
 
@@ -32,7 +32,7 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
   await expect(page.locator('a[data-view="dashboard"]')).toHaveAttribute('href', `/?${ARGS}`);
   await expect(page.locator('a[data-view="paper"]')).toHaveAttribute('href', `/paper?${ARGS}`);
   await expect(page.locator('a[data-view="observatory"]')).toHaveAttribute('href', `/observatory?${ARGS}`);
-  await expect(page.locator('a[data-view="observatory"]')).toHaveText('観測台');
+  await expect(page.locator('a[data-view="observatory"]')).toHaveText('負荷との比較');
 
   // 印刷の形: 帯と link の並びを隠す。
   await expect(page.locator('nav.views')).toBeVisible();
@@ -42,7 +42,7 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
   await expect(amount).toBeVisible();
   await page.emulateMedia({ media: 'screen' });
 
-  // 帯の link で、引数のまま夜の計器盤へ戻る。
+  // 帯の link で、引数のまま「概要」へ戻る。
   await page.locator('a[data-view="dashboard"]').click();
   await expect(page).toHaveURL(`/?${ARGS}`);
   await expect(page.locator('body')).toHaveAttribute('data-state', 'ready');
@@ -52,6 +52,6 @@ test(`/paper?${ARGS} を開くと、/api/usage と同じ額を字で出し、帯
 test('知らない引数は、/api/usage と同じ 400 で、訳を HTML で出す', async ({ page }) => {
   const response = await page.goto('/paper?week=1');
   expect(response?.status()).toBe(400);
-  await expect(page.locator('h1')).toHaveText('紙面を描けません');
+  await expect(page.locator('h1')).toHaveText('レポートを表示できません');
   await expect(page.locator('p.why')).toHaveText('知らない引数 week（受けるのは period・from・to・project・session）');
 });

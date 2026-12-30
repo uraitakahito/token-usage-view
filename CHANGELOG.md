@@ -4,6 +4,11 @@
 
 ## 未公開
 
+3 つの見方の名を、中身のわかる名に替えました。
+
+- **見方の名**: 「夜の計器盤」を「概要」に、「紙面」を「レポート」に、「観測台」を「負荷との比較」に替えました（英語は Night dashboard → Overview、Paper → Report、Observatory → Load comparison）。上の帯・レポートの題・「← 概要へ戻る」・レポートを出せない時の見出しの字も合わせました。URL（`/`・`/paper`・`/observatory`）と API の path・答えの形は変わりません。
+- 読む先（castlist・Prometheus）の要る版と、動かし方（設定・image）は変わりません。
+
 ## 0.3.1
 
 紙面の直しです（2026-12-27）。

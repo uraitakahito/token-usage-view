@@ -49,7 +49,7 @@ FROM scratch
 COPY --from=build /src/target/release/token-usage-view-server /token-usage-view-server
 COPY --from=build /licenses /licenses
 # container の中では、どの口でも待ち受ける（外へ出すのは、動かす時に host の 127.0.0.1 の port だけにする）。
-# castlist の聞く先（TOKEN_USAGE_VIEW_CASTLIST_URL）と、観測台の load を読む Prometheus の聞く先（TOKEN_USAGE_VIEW_PROMETHEUS_URL）は、動かす時に渡す。
+# castlist の聞く先（TOKEN_USAGE_VIEW_CASTLIST_URL）と、「負荷との比較」の load を読む Prometheus の聞く先（TOKEN_USAGE_VIEW_PROMETHEUS_URL）は、動かす時に渡す。
 ENV TOKEN_USAGE_VIEW_LISTEN=0.0.0.0:8822
 EXPOSE 8822
 ENTRYPOINT ["/token-usage-view-server"]

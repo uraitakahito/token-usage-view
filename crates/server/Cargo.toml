@@ -23,13 +23,13 @@ token-usage-view-core = { path = "../core" }
 castlist_client = { path = "../castlist-client" }
 aws-smithy-http-client = { version = "1.5.3", default-features = false, features = ["default-client"] }
 aws-smithy-runtime-api = { version = "1", features = ["client", "http-1x"] }
-# 観測台の load を読む Prometheus の HTTP API（`GET /api/v1/query_range`）を呼ぶ client。上の client が中で使う物と同じ crate と
+# 「負荷との比較」の load を読む Prometheus の HTTP API（`GET /api/v1/query_range`）を呼ぶ client。上の client が中で使う物と同じ crate と
 # features（TLS の無い HTTP/1.1）で、新しい crate は入れない。
 hyper = { version = "1", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
 # 呼ぶ先に渡す・返す時刻の型。
 aws-smithy-types = "1.9.4"
-# 紙面（/paper）の字。画面と同じ訳の file（crates/app/locales/）を引く（画面と同じ版。糸をまたいで使う束）。
+# レポート（/paper）の字。画面と同じ訳の file（crates/app/locales/）を引く（画面と同じ版。糸をまたいで使う束）。
 fluent-bundle = "0.16"
 # json は、/api/… の答え。
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
