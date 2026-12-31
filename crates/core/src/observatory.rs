@@ -144,7 +144,7 @@ pub struct Load {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tally {
-    /// 班の候補（`/api/usage` の `tally.projects` と同じ）。
+    /// プロジェクトの候補（`/api/usage` の `tally.projects` と同じ）。
     pub projects: Vec<Choice>,
     /// コストとトークンの束ね（時の順。行の無い束ねも 0 で入れる）。
     pub usage: Vec<Bin>,
@@ -159,7 +159,7 @@ pub struct Observatory {
     pub window: Range,
     /// 期間を 3 つの名から選んだのなら、その名（`from`・`to` で直に決めたなら無い）。
     pub period: Option<Period>,
-    /// 絞った班（無ければ、みな）。
+    /// 絞ったプロジェクト（無ければ、みな）。
     pub project: Option<String>,
     /// load の点の間（秒）。
     pub step: i64,
@@ -167,7 +167,7 @@ pub struct Observatory {
     pub bin: i64,
     /// castlist が読み始めた時刻。
     pub as_of: i64,
-    /// 読んだ行の数（班で絞る前）。
+    /// 読んだ行の数（プロジェクトで絞る前）。
     pub read: usize,
     /// 途中で止めた訳（全部を読めていれば無い）。
     pub cut: Option<Cut>,
@@ -177,7 +177,8 @@ pub struct Observatory {
     pub load: Section<Load>,
 }
 
-/// 期間の内で班 `project` の行を、束ねとセッションの帯にまとめる。`window` は期間（ミリ秒）、`bin` は束ねの長さ（秒）。
+/// 期間の内でプロジェクト `project` の行を、束ねとセッションの帯にまとめる。
+/// `window` は期間（ミリ秒）、`bin` は束ねの長さ（秒）。
 pub fn tally(
     window: Window,
     bin: i64,
@@ -488,7 +489,7 @@ mod tests {
     }
 
     #[test]
-    fn セッションの帯は_初めの行の始まりから_終わりの行の終わりまで_班で絞る() {
+    fn セッションの帯は_初めの行の始まりから_終わりの行の終わりまで_プロジェクトで絞る() {
         let window = window(Period::Day, at("2026-12-26T10:00:00Z"));
         let sessions = vec![
             session(
@@ -521,7 +522,7 @@ mod tests {
         assert_eq!(a.subject.as_deref(), Some("ai-118")); // ラベルが無いので名から。
         assert_eq!(t.sessions[0].from, window.from / 1000);
         assert_eq!(t.sessions[0].subject, None);
-        // 班で絞ると、帯も束ねも絞る。候補は絞る前から。
+        // プロジェクトで絞ると、帯も束ねも絞る。候補は絞る前から。
         let t = tally(window, 600, &rows, &sessions, Some("ai"));
         assert_eq!(t.sessions.len(), 1);
         assert_eq!(t.usage.iter().map(|b| b.cost).sum::<i64>(), 30);

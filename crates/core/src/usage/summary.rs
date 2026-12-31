@@ -2,7 +2,7 @@
 //! （[`tally`]）。
 //!
 //! - 期間（`from <= toAt < to`）の外の行は数えない（castlist も同じ窓で返すが、ここでも見る）。
-//! - 班（ラベル `tpm.project`）で絞る時は、絞る前の行から班の候補を作る（絞っても候補が減らないように）。
+//! - プロジェクト（ラベル `tpm.project`）で絞る時は、絞る前の行からプロジェクトの候補を作る（絞っても候補が減らないように）。
 //! - 役割は `tpm.role`、課題は `tpm.subject`。ラベルの無いセッションは「無し」に入れる。
 //! - main の API リクエストも subagent のリクエストも、同じセッションの物として足す。
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -29,11 +29,12 @@ pub struct Total {
     pub tokens: Tokens,
 }
 
-/// 班の候補 1 つ。
+/// プロジェクトの候補 1 つ。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Choice {
-    /// 見せる名（folder の終わりの名。ほかの班と重なれば path。[`labels::project_names`]）。画面は、この名を引数 `project` に渡す。
+    /// 見せる名（folder の終わりの名。ほかのプロジェクトと重なれば path。[`labels::project_names`]）。
+    /// 画面は、この名を引数 `project` に渡す。
     pub name: String,
     /// ラベル `tpm.project` の値（project の folder の path）。
     pub path: String,
@@ -106,7 +107,7 @@ pub struct Flow {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tally {
-    /// 班の候補（セッションの多い順、同じなら名の順。絞る前の行から）。
+    /// プロジェクトの候補（セッションの多い順、同じなら名の順。絞る前の行から）。
     pub projects: Vec<Choice>,
     pub total: Total,
     /// 期間のコストの内訳。
@@ -125,7 +126,7 @@ pub struct Tally {
     pub long: Long,
 }
 
-/// セッションの班の path（ラベル `tpm.project`）。
+/// セッションのプロジェクトの path（ラベル `tpm.project`）。
 fn project<'a>(of: &HashMap<&str, &'a Session>, id: &str) -> Option<&'a str> {
     labels::project(&of.get(id)?.labels)
 }
@@ -165,7 +166,8 @@ pub(crate) fn subject<'a>(
     Some(spelled.get(&labels::fold(key)).copied().unwrap_or(key))
 }
 
-/// 期間の内で、班 `wanted`（見せる名か path。[`labels::project_matches`]）のセッションの行（班が無ければ、期間の内の行みな）。
+/// 期間の内で、プロジェクト `wanted`（見せる名か path。[`labels::project_matches`]）のセッションの行
+/// （プロジェクトが無ければ、期間の内の行みな）。
 pub fn pick<'a>(
     window: Window,
     rows: &'a [Row],
@@ -183,7 +185,7 @@ pub fn pick<'a>(
         .collect()
 }
 
-/// 期間の内で、班 `project` の全体だけ（前の期間の差に使う）。
+/// 期間の内で、プロジェクト `project` の全体だけ（前の期間の差に使う）。
 pub fn total(window: Window, rows: &[Row], sessions: &[Session], project: Option<&str>) -> Total {
     sum(&pick(window, rows, sessions, project))
 }
@@ -239,7 +241,8 @@ pub fn tally(
     }
 }
 
-/// 班の候補（期間の内の行のあるセッションの、ラベル `tpm.project` の path ごと。見せる名は [`labels::project_names`]）。
+/// プロジェクトの候補（期間の内の行のあるセッションの、ラベル `tpm.project` の path ごと。
+/// 見せる名は [`labels::project_names`]）。
 pub(crate) fn projects(window: Window, rows: &[Row], of: &HashMap<&str, &Session>) -> Vec<Choice> {
     let mut seen: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for row in rows.iter().filter(|row| window.contains(row.to_at)) {
@@ -494,7 +497,7 @@ mod tests {
     const AI: &str = "/work/projects/ai";
     const WEB: &str = "/work/projects/web";
 
-    /// 本物の形のラベル: 班は folder の path。開発者は tpm.subject が無く tpm.key が課題、tpm は課題をまたぐ。
+    /// 本物の形のラベル: プロジェクトは folder の path。開発者は tpm.subject が無く tpm.key が課題、tpm は課題をまたぐ。
     fn sessions() -> Vec<Session> {
         vec![
             session(
@@ -582,7 +585,7 @@ mod tests {
     }
 
     #[test]
-    fn 前の期間の全体は_すぐ前の同じ長さで_班で絞る() {
+    fn 前の期間の全体は_すぐ前の同じ長さで_プロジェクトで絞る() {
         let w = day();
         let rows = [
             row("a", "2026-12-26T09:00:00Z", "m", 300),
@@ -598,12 +601,12 @@ mod tests {
     }
 
     #[test]
-    fn 班で絞っても_候補は絞る前の行から作る() {
+    fn プロジェクトで絞っても_候補は絞る前の行から作る() {
         let rows = [
             row("a", "2026-12-26T09:00:00Z", "m", 3),
             row("b", "2026-12-26T09:00:00Z", "m", 2),
             row("c", "2026-12-26T09:00:00Z", "m", 1),
-            // 班の無いセッション。
+            // プロジェクトの無いセッション。
             row("z", "2026-12-26T09:00:00Z", "m", 9),
         ];
         let t = tally(day(), HOUR, &rows, &sessions(), Some("web"));
@@ -633,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn 終わりの名が重なる班は_path_で見せ_終わりの名ならみな当たる() {
+    fn 終わりの名が重なるプロジェクトは_path_で見せ_終わりの名ならみな当たる() {
         let mut all = sessions();
         all.push(session("d", &[(PROJECT, "/other/ai")]));
         let rows = [
@@ -642,7 +645,7 @@ mod tests {
         ];
         let t = tally(day(), HOUR, &rows, &all, None);
         let names: Vec<_> = t.projects.iter().map(|c| c.name.as_str()).collect();
-        // 重なる班は path で見せる（名の順）。
+        // 重なるプロジェクトは path で見せる（名の順）。
         assert_eq!(names, ["/other/ai", AI]);
         assert_eq!(tally(day(), HOUR, &rows, &all, Some(AI)).total.cost, 3);
         assert_eq!(tally(day(), HOUR, &rows, &all, Some("ai")).total.cost, 7);

@@ -1,10 +1,10 @@
-//! `GET /api/usage?period=24h|7d|30d&from=&to=&project=<班>&session=<id>`: 使用量。castlist の行を期間の内でみな引き、芯の計算
-//! （[`summary`]）でまとめて返す。
+//! `GET /api/usage?period=24h|7d|30d&from=&to=&project=<プロジェクト>&session=<id>`: 使用量。
+//! castlist の行を期間の内でみな引き、芯の計算（[`summary`]）でまとめて返す。
 //!
 //! - 期間は `period`（既定 `24h`。セッションの画面は既定 `30d`）か、`from` と `to`（RFC 3339。2 つとも。31 日まで）。
 //!   2 つの決め方は重ねない。
-//! - 班（`project`）は、班の見せる名（folder の終わりの名）か path（ラベル `tpm.project` の値）。castlist には渡さず、引いた行を
-//!   ここで絞る（絞っても班の候補が減らないように。[`labels::project_matches`]）。
+//! - プロジェクトの引数 `project` は、見せる名（folder の終わりの名）か path（ラベル `tpm.project` の値）。
+//!   castlist には渡さず、引いた行をここで絞る（絞ってもプロジェクトの候補が減らないように。[`labels::project_matches`]）。
 //! - 「概要」は、前の期間（[`period::previous`]。今の期間の過ぎた分と同じだけ）の行も並べて聞く（差に使う。聞けなければ、そこだけ訳）。
 //! - セッションの画面（`session`）は、そのセッションの行（castlist の `ListUsage` の `sessionId`）と、セッションの頭
 //!   （`GetSession`）を並べて聞く。頭を引けなくても、行は返す。前の期間は聞かない。頭からは自動の圧縮の窓（ラベルと CLI）と
@@ -239,7 +239,7 @@ fn row(row: &castlist_client::types::Usage) -> Row {
 /// セッションの画面の頭。
 fn heading(out: GetSessionOutput, window: Window) -> SessionHead {
     let map: BTreeMap<String, String> = out.labels.into_iter().collect();
-    // 班・役割・課題は、「概要」と同じ決まりで読む（人のセッションは課題を持たない）。
+    // プロジェクト・役割・課題は、「概要」と同じ決まりで読む（人のセッションは課題を持たない）。
     let project = labels::project(&map).map(|path| labels::project_name(path).to_owned());
     let role = labels::role(&out.name, &map).map(str::to_owned);
     let subject = labels::subject(&out.name, &map, Some(&out.kind)).map(str::to_owned);

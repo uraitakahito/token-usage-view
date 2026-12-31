@@ -136,7 +136,7 @@ fn 負荷との比較は_api_observatory_を読み_図と右の板を出す() {
             load: "ready",
         }
     );
-    // 上の帯は、「負荷との比較」を選んだ形。期間と班の札も出す。
+    // 上の帯は、「負荷との比較」を選んだ形。期間とプロジェクトの札も出す。
     let chosen = |label: &str| harness.get_by_label(label).accesskit_node().toggled();
     assert_eq!(chosen("負荷との比較"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("概要"), Some(egui::accesskit::Toggled::False));

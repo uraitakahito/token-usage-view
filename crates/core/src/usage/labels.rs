@@ -1,10 +1,10 @@
-//! セッションのラベルから、役割・課題・班を読む決まり（セッションの相関図の筋と同じ決まり）。
+//! セッションのラベルから、役割・課題・プロジェクトを読む決まり（セッションの相関図の筋と同じ決まり）。
 //!
 //! - **役割**（[`role`]）: ラベル `tpm.role`。無ければ名の決まり `<Key>-<役>.<番号>`（[`from_name`]）から。
 //! - **課題**（[`subject`]）: ラベル `tpm.subject` → ラベル `tpm.key` の親（`CAPTURE-475.staff` → `CAPTURE-475`。[`parent_key`]）
 //!   → 名の決まり、の順。ただし課題をまたぐ役割（[`AXIS_ROLES`]）と、人（kind が `human`）のセッションは課題を持たない。
-//! - **班**（[`project_name`]）: ラベル `tpm.project` の値は project の folder の path なので、見せる名は folder の終わりの名。
-//!   終わりの名が 2 つの path で重なる時は、その班は path のまま見せる（[`project_names`]）。
+//! - **プロジェクト**（[`project_name`]）: ラベル `tpm.project` の値は folder の path なので、見せる名は folder の終わりの名。
+//!   終わりの名が 2 つの path で重なる時は、そのプロジェクトは path のまま見せる（[`project_names`]）。
 //!
 //! 空の値のラベルは、無いのと同じ。
 use std::collections::{BTreeMap, BTreeSet};
@@ -70,7 +70,7 @@ pub fn fold(key: &str) -> String {
     key.to_lowercase()
 }
 
-/// 班のラベルの値（path）。
+/// プロジェクトのラベルの値（path）。
 pub fn project(labels: &BTreeMap<String, String>) -> Option<&str> {
     label(labels, PROJECT)
 }
@@ -104,7 +104,8 @@ pub fn from_name(name: &str) -> (Option<&str>, Option<&'static str>) {
     }
 }
 
-/// 班の path の、folder の終わりの名（`/work/projects/ai/` → `ai`）。終わりの名の無い path（`/` など）は、path のまま。
+/// プロジェクトの path の、folder の終わりの名（`/work/projects/ai/` → `ai`）。
+/// 終わりの名の無い path（`/` など）は、path のまま。
 pub fn project_name(path: &str) -> &str {
     match path.trim_end_matches('/').rsplit('/').next() {
         Some(last) if !last.is_empty() => last,
@@ -112,7 +113,7 @@ pub fn project_name(path: &str) -> &str {
     }
 }
 
-/// 班の path ごとの見せる名。終わりの名が、ほかの path の終わりの名と重なる班は、path のまま。
+/// プロジェクトの path ごとの見せる名。終わりの名が、ほかの path の終わりの名と重なるプロジェクトは、path のまま。
 pub fn project_names<'a>(paths: impl IntoIterator<Item = &'a str>) -> BTreeMap<&'a str, &'a str> {
     let paths: BTreeSet<&str> = paths.into_iter().collect();
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
@@ -128,8 +129,9 @@ pub fn project_names<'a>(paths: impl IntoIterator<Item = &'a str>) -> BTreeMap<&
         .collect()
 }
 
-/// 班の引数 `wanted` が、path `path` の班に当たるか。引数は、見せる名（終わりの名）か path。終わりの名が重なる班は、
-/// 終わりの名で、重なる班がみな当たる（画面の札は、重なる班には path を渡す）。
+/// プロジェクトの引数 `wanted` が、path `path` のプロジェクトに当たるか。引数は、見せる名（終わりの名）か path。
+/// 終わりの名が重なるプロジェクトは、終わりの名で、重なるプロジェクトがみな当たる
+/// （画面の札は、重なるプロジェクトには path を渡す）。
 pub fn project_matches(path: &str, wanted: &str) -> bool {
     path == wanted || project_name(path) == wanted
 }
@@ -197,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn 班は_folder_の終わりの名で_重なれば_path() {
+    fn プロジェクトは_folder_の終わりの名で_重なれば_path() {
         assert_eq!(project_name("/work/projects/ai"), "ai");
         assert_eq!(project_name("/work/projects/"), "projects");
         assert_eq!(project_name("ai"), "ai");

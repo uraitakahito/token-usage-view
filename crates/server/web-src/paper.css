@@ -71,7 +71,7 @@ a {
   color: var(--paper);
 }
 
-/* 期間と班の link。 */
+/* 期間とプロジェクトの link。 */
 .filters {
   display: flex;
   flex-wrap: wrap;

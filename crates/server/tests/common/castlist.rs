@@ -36,8 +36,8 @@ pub fn split_row(session: &str, at: &str, times: i64) -> Value {
     row
 }
 
-/// 行に出てきたセッション（本物の形のラベル。班は folder の path、課題は tpm.key。SE1 は班 ai の software-engineer、SE2 は班
-/// web の tpm）。
+/// 行に出てきたセッション（本物の形のラベル。プロジェクトは folder の path、課題は tpm.key。
+/// SE1 はプロジェクト ai の software-engineer、SE2 はプロジェクト web の tpm）。
 pub fn sessions() -> Vec<Value> {
     vec![
         json!({"id": SE1, "name": "se.1", "labels": {"tpm.role": "software-engineer", "tpm.project": "/work/projects/ai", "tpm.key": "AI-118"}}),

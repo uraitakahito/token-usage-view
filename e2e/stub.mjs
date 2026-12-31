@@ -18,8 +18,9 @@ const HOUR = 3_600_000;
 const iso = (millis) => new Date(millis).toISOString();
 
 /**
- * 作り物のセッション（id・名・役割・班の folder の終わりの名・tpm.key・tpm.subject・model・effort・1 時間のコストの目安（100 万分の 1
- * ドル））。ラベルは本物の形に寄せる: 班（tpm.project）は folder の path、開発者は tpm.subject を持たず tpm.key が課題の Key、
+ * 作り物のセッション（id・名・役割・プロジェクトの folder の終わりの名・tpm.key・tpm.subject・model・effort・
+ * 1 時間のコストの目安（100 万分の 1 ドル））。ラベルは本物の形に寄せる: プロジェクト（tpm.project）は folder の path、
+ * 開発者は tpm.subject を持たず tpm.key が課題の Key、
  * Staff は tpm.subject とメンバーの Key（`<課題>.staff`）、tpm・director・devops・auditor は課題をまたぐ Key。
  */
 const SESSIONS = [

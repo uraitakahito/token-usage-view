@@ -1,5 +1,6 @@
-//! 「概要」: 上に期間と班の札、札 4 枚（コスト・トークン・cache 読みの割合・セッションとリクエスト。前の期間との差）、
-//! model ごとに重ねたコストの移りと役割ごとの棒、セッションごとの表（トークンの内訳の帯。押すとコストの内訳）、課題ごとと長い入力の割増。
+//! 「概要」: 上に期間とプロジェクトの札、札 4 枚（コスト・トークン・cache 読みの割合・セッションとリクエスト。
+//! 前の期間との差）、model ごとに重ねたコストの移りと役割ごとの棒、セッションごとの表（トークンの内訳の帯。
+//! 押すとコストの内訳）、課題ごとと長い入力の割増。
 //! セッションの画面（`/?session=<id>`）は、頭にセッションの名とラベルを出し、ほかは同じ形でそのセッションだけを出す。
 use egui::{Align, Button, Label, Layout, RichText, Sense, Ui, vec2};
 use token_usage_view_core::clock;
@@ -42,7 +43,8 @@ fn period_name(period: Period) -> String {
     }
 }
 
-/// 上の行: 期間と班の札（セッションの画面は、戻る札と期間の札）。班の候補 `projects` は、いちばん後に読めた答えの物。
+/// 上の行: 期間とプロジェクトの札（セッションの画面は、戻る札と期間の札）。
+/// プロジェクトの候補 `projects` は、いちばん後に読めた答えの物。
 /// `custom` は、`from`・`to` で直に決めた期間（読めた答えの物。ミリ秒）。「概要」と「負荷との比較」の両方が使う。
 pub fn filters(
     ui: &mut Ui,
@@ -91,7 +93,7 @@ pub fn filters(
             asks.push(Ask::Set("project", None));
         }
         let mut names: Vec<&str> = projects.iter().map(String::as_str).collect();
-        // 候補に無い今の班も出す（期間を替えても、選んだ班が消えないように）。
+        // 候補に無い今のプロジェクトも出す（期間を替えても、選んだプロジェクトが消えないように）。
         if let Some(current) = current.filter(|c| !names.contains(c)) {
             names.push(current);
         }
@@ -205,7 +207,7 @@ fn session_head(ui: &mut Ui, head: &Section<SessionHead>) {
                     ],
                 );
                 ui.label(setting);
-                // 班・役割・課題（「概要」の表と同じ決まりで、server が読んだ物）。
+                // プロジェクト・役割・課題（「概要」の表と同じ決まりで、server が読んだ物）。
                 let or_none =
                     |value: &Option<String>| value.clone().unwrap_or_else(|| none.clone());
                 ui.label(t_with(

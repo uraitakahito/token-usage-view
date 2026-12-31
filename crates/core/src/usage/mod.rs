@@ -3,7 +3,7 @@
 //! - [`Row`]・[`Session`] は、castlist の `ListUsage` の行と、行に出てきたセッション（server が castlist の型から写す。芯は呼ぶ側の
 //!   crate に依らない）。
 //! - [`summary`]: 全体・model ごとのコストの移り・役割ごと・課題ごと・セッションごと。[`long`]: 長い入力の割増。
-//!   [`context`]: セッションの画面の、文脈の伸びの図。[`labels`]: ラベルから役割・課題・班を読む決まり。
+//!   [`context`]: セッションの画面の、文脈の伸びの図。[`labels`]: ラベルから役割・課題・プロジェクトを読む決まり。
 //! - どれも純な計算（HTTP・時計・file に触れない。今の時刻は、呼ぶ側が渡す）。
 pub mod context;
 pub mod labels;
@@ -24,7 +24,7 @@ pub const PATH: &str = "/";
 /// レポートの path（server が HTML を返す。引数は [`API`] と同じ）。
 pub const PAPER: &str = "/paper";
 
-/// 班・役割・課題を読むラベルの鍵。
+/// プロジェクト・役割・課題を読むラベルの鍵。
 pub const PROJECT: &str = "tpm.project";
 pub const ROLE: &str = "tpm.role";
 pub const SUBJECT: &str = "tpm.subject";
@@ -207,7 +207,7 @@ pub struct SessionHead {
     pub effort: Option<String>,
     /// セッションを動かす CLI の名。
     pub cli: Option<String>,
-    /// 班の見せる名（folder の終わりの名。[`labels::project_name`]）・役割・課題（[`labels`] の決まり）。
+    /// プロジェクトの見せる名（folder の終わりの名。[`labels::project_name`]）・役割・課題（[`labels`] の決まり）。
     pub project: Option<String>,
     pub role: Option<String>,
     pub subject: Option<String>,
@@ -238,11 +238,11 @@ pub struct Usage {
     pub step: i64,
     /// castlist が読み始めた時刻。
     pub as_of: i64,
-    /// 読んだ行の数（班で絞る前）。
+    /// 読んだ行の数（プロジェクトで絞る前）。
     pub read: usize,
     /// 途中で止めた訳（全部を読めていれば無い）。
     pub cut: Option<Cut>,
-    /// 絞った班（無ければ、みな）。
+    /// 絞ったプロジェクト（無ければ、みな）。
     pub project: Option<String>,
     /// セッションの画面なら、その頭（castlist に聞けなければ訳）。「概要」なら無い。
     pub session: Option<Section<SessionHead>>,

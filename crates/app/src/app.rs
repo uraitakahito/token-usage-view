@@ -92,7 +92,7 @@ pub struct App {
     observatory: Remote<Observatory>,
     /// コストの内訳を開いたセッションの id。
     opened: Option<String>,
-    /// いちばん後に読めた班の候補（読み直している間も、班の札を消さない）。
+    /// いちばん後に読めたプロジェクトの候補（読み直している間も、プロジェクトの札を消さない）。
     projects: Vec<String>,
     effects: Vec<Effect>,
     /// 次の読みの頼みの番号。
