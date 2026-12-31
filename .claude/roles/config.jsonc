@@ -93,7 +93,7 @@
       "start": ["token-usage-view"],
       "healthz": "http://127.0.0.1:8822/healthz",
       // roster setup が、この container の版と、この repo の vX.Y.Z の tag の最も新しい物を比べ、古ければ注と docs の頁を出す。
-      "version": { "container": "token-usage-view", "docs": "https://uraitakahito.github.io/token-usage-view/run.html#版を上げる" },
+      "version": { "container": "token-usage-view", "docs": "https://uraitakahito.github.io/token-usage-view/run.html#アップデート" },
     },
   },
 }

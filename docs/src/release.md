@@ -8,12 +8,12 @@ image は public で、だれでも取って中を見られます。**出すの�
 4. `push`（`packages: write` と、release を書くための `contents: write`）が、確かめたその image（作り直さない）を `ghcr.io/uraitakahito/token-usage-view:v<version>` に置き、release に image の名・digest・CHANGELOG.md のその版の節・中身の一覧を書きます。置くのは、同じ tag が ghcr.io に無いと確かに分かった時だけです（`ci/check-image-absent.sh`）。もうあれば止め、あるか無いかを聞けない時も、3 度聞いてから何も置かずに止めます。「在るか無いかを決められない」で落ちた時は、ghcr.io が戻ってから、落ちた job から流し直します（`gh run rerun <release の run の id> --failed`）。置くのは `ci/push-image.sh` で、ghcr.io が受けた層を「unknown blob」と答えて断った時などは、同じ image を 5 分ほどまで置き直します（置き直す前に、同じ tag が無いかを確かめ直しません。同じ image を同じ tag へ置き直すだけです）。置いた後に digest で取り直して見る所も、`ci/pull-image.sh` で、切れたら取り直します。置き直しても置けずに落ちた時も、落ちた job から流し直します。流し直した回が「もうある」で止まったら、前の回の置きが ghcr.io に届いていて、release を書く前に落ちた形です。その tag は置き直さず、版を上げて出し直します。その後、job `latest` が、いちばん新しい版（rc でなく、repo の `v<数>.<数>.<数>` の tag で版がいちばん大きい物。置く直前に `ci/is-newest-release.sh` で判じる）なら、置いた image に名 `latest` も付け、取り直して同じ digest かを見ます（[起動と運用](run.md) の「起動する」が `latest` を取ります）。rc と、新しい版の tag がもう在る時（前の版の直しなど）は付けません。job `latest` が落ちても、版の image と release はもう出ています。その job だけを流し直します（手元から `latest` を置きません）。
 5. release の digest を書き留め、中身の一覧が「`token-usage-view-server` と `licenses`（file 6 つ。下の「image に入る物」）だけ」であることを見ます（この時、image はもう public です。違っていたら、すぐ下の「機微な物が出てしまった時」をします）。
 6. 同じ tag の push で、docs の workflow（`.github/workflows/docs.yml`）が本を GitHub Pages（https://uraitakahito.github.io/token-usage-view/）に出します。出たのを見ます。
-7. 動かしている所で、[起動と運用](run.md) の「版を上げる」をします（初めの版なら「起動する」）。取った image の digest が、5 で書き留めた digest と同じかを見ます。動かし方が変わった版なら、[起動と運用](run.md) の頁も同じ PR で直してあるかを見ます。
+7. 動かしている所で、[起動と運用](run.md) の「アップデート」をします（初めの版なら「起動する」）。取った image の digest が、5 で書き留めた digest と同じかを見ます。動かし方が変わった版なら、[起動と運用](run.md) の頁も同じ PR で直してあるかを見ます。
 
 - 出した tag は打ち直しません（digest が変わり、書き留めた値と合わなくなります）。直す時は、次の版を出します。
 - **rc**: tag に `-rc.` の付く物（`v<版>-rc.<n>`。`Cargo.toml` の版も `CHANGELOG.md` の節も `<版>-rc.<n>`）は、GitHub の pre-release にします。作り方と確かめは、ほかの tag と同じです。
 - image は `Containerfile` で作ります（build の段で、画面を WebAssembly にし（`ci/build-web.sh`）、それを埋め込んだ server の crate `crates/server`（package `token-usage-view`）の binary `token-usage-view-server` を作って、`/token-usage-view-server` に置きます）。確かめは `ci/smoke-image.sh <image>`。
-- **戻す時**: 前の版の image で起こし直すだけです（data を持たないので、戻す物はありません。[起動と運用](run.md) の「戻す」）。
+- **戻す時**: 前の版の image で起こし直すだけです（data を持たないので、戻す物はありません。[起動と運用](run.md) の「前の版に戻す」）。
 - **機微な物が出てしまった時**: GitHub の package の画面で、その版を消します。秘密なら、すぐ替えます（消しても、pull した人の手元には残る前提で動きます）。直して次の版を出し、`ci/` の決まりに、同じ物を止める形を足します。
 - **置いた時から public**: この repo は public で、image に repo を指す label を付けて置くので、package は初めの release から、だれでも pull できる見込みです。人が見られるのは、tag を打つ前だけです。だから、3 の確かめを push の前に置いてあり、決まりを緩める PR（`ci/` の file・`.dockerignore`・`Containerfile`）は、よく見てから merge します。
 

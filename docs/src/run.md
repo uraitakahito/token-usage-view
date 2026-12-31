@@ -25,14 +25,14 @@ Apple Container（`container` CLI）で、release の image を動かします�
 
 ## 起動する
 
-初めて作る時の 2 行です。もう `token-usage-view` の container が在る時は打ちません（名と口がぶつかって止まります）。止まっているだけなら下の「停止・再起動」の `container start`、版を替えるなら「版を上げる」です。`container system start` の後に打ちます。
+初めて作る時の 2 行です。もう `token-usage-view` の container が在る時は打ちません（名と口がぶつかって止まります）。止まっているだけなら下の「停止・再起動」の `container start`、版を替えるなら「アップデート」です。`container system start` の後に打ちます。
 
 ```sh
 container image pull ghcr.io/uraitakahito/token-usage-view:latest
 container run -d --name token-usage-view -p 127.0.0.1:8822:8822 -m 200M -c 1 -e TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080 -e TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090 ghcr.io/uraitakahito/token-usage-view:latest
 ```
 
-`latest` は、いちばん新しい版（rc でない）を指す名で、版を出すたびに、release の workflow が終わった時に替わります。版を決めて起こすなら、`latest` を `v<version>`（例 `v0.1.0`）に替えて打ちます。起こした版は「確かめる」の 2 の `version` で見ます。
+`latest` は、いちばん新しい版（rc でない）を指す名で、版を出すたびに、release の workflow が終わった時に替わります。版を決めて起こすなら、`latest` を `v<version>`（例 `v0.1.0`）に替えて打ちます。起こした版は「動作確認」の 2 の `version` で見ます。
 
 - castlist・Prometheus より先に起こしてもかまいません（起きる時には聞きません。画面が読む時に聞き、聞けなかった所にだけ訳を出します）。
 
@@ -46,9 +46,12 @@ container stop token-usage-view
 container start token-usage-view
 ```
 
-- host を起こし直すと止まったままになります。`container system start` の後に `container start token-usage-view` を打ち、「確かめる」をします。
+- host を起こし直すと止まったままになります。`container system start` の後に `container start token-usage-view` を打ち、「動作確認」をします。
 
-## 版を上げる
+<!-- 前の見出し「版を上げる」へのリンク（出した release の文に在る）の着く所。消さない。 -->
+<div id="版を上げる"></div>
+
+## アップデート
 
 新しい版は、GitHub の [release](https://github.com/uraitakahito/token-usage-view/releases) に出ます。data を持たないので、写しも移行も要りません。止めてから起こすまでの間は、画面が開けません。
 
@@ -70,14 +73,14 @@ container start token-usage-view
    ```
 
 5. 新しい版で、「起動する」の `container run` を打ちます（3 で `v<version>` を取ったなら、末尾の `latest` も同じ字に替えます）。
-6. 「確かめる」の 1〜5 をします。2 の `version` が上げた版なら、上がっています。
+6. 「動作確認」の 1〜5 をします。2 の `version` が上げた版なら、上がっています。
 7. 開いたままのブラウザの画面を読み込み直します。
 
-## 戻す
+## 前の版に戻す
 
-前の版で、「版を上げる」の 3〜7 をします（data を持たないので、戻す物はありません）。3 と 5 の `latest` は戻す先の版 `v<version>` に替えます（`latest` はいちばん新しい版を指すので、前の版になりません）。
+前の版で、「アップデート」の 3〜7 をします（data を持たないので、戻す物はありません）。3 と 5 の `latest` は戻す先の版 `v<version>` に替えます（`latest` はいちばん新しい版を指すので、前の版になりません）。
 
-## 確かめる
+## 動作確認
 
 1. `container list` で `token-usage-view` が `running`。
 2. `curl -fsS http://127.0.0.1:8822/healthz` が `{"now":"…","status":"ok","version":"<version>","web":"built"}` の中身を返す（`version` が起こした版。**`web` が `built`**: 埋め込んだ画面が build した物。`placeholder` なら、画面の入っていない image）。これは token-usage-view 自身が生きているかで、castlist には聞きません。
