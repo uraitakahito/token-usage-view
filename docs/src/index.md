@@ -10,7 +10,7 @@ token-usage-view は、AI（Claude Code・Codex CLI）のトークンの使用�
 
 「概要」と「レポート」は、URL に `?session=<id>` を付けると、そのセッションだけの内容になる。
 
-起こし方は [動かす](run.md)、版の出し方は [release を出す](release.md)、作り方は [開発](development.md) にある。
+起こし方は [起動と運用](run.md)、版の出し方は [release を出す](release.md)、作り方は [開発](development.md) にある。
 
 - 画面は egui で書き、WebAssembly にしてブラウザで動かす。
 - サーバー（`token-usage-view-server`）は、画面の file を配り、`/healthz` に答え、castlist に聞いて画面の形にした物を返す（`/api/usage`。[画面が読む API](api.md)）。画面は、同じ源の `/api/…` だけを読む。既定では `127.0.0.1` で待ち受け、host の中からだけ届く。

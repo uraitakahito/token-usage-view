@@ -1,4 +1,4 @@
-# 動かす
+# 起動と運用
 
 Apple Container（`container` CLI）で、release の image を動かします。host（token-usage-view を動かす環境）の `127.0.0.1` だけに出し、LAN にもインターネットにも開きません。
 
@@ -23,9 +23,9 @@ Apple Container（`container` CLI）で、release の image を動かします�
 - container の中の `127.0.0.1` は container 自身で、host の port には届きません。container で動かす時は、呼ぶ先の container の名で `TOKEN_USAGE_VIEW_CASTLIST_URL=http://castlist.box:8080`・`TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://machine-metrics.box:9090`（container の中の Prometheus の口）と書きます（既定の network では、Apple Container の DNS が domain `box` の名を答えます。domain の付かない名では届きません）。
 - container の外（手元で試す時）から host の負荷の Prometheus を読むなら、host に出した口 `TOKEN_USAGE_VIEW_PROMETHEUS_URL=http://127.0.0.1:8810` です。
 
-## 起こす
+## 起動する
 
-初めて作る時の 2 行です。もう `token-usage-view` の container が在る時は打ちません（名と口がぶつかって止まります）。止まっているだけなら下の「止める・起こし直す」の `container start`、版を替えるなら「版を上げる」です。`container system start` の後に打ちます。
+初めて作る時の 2 行です。もう `token-usage-view` の container が在る時は打ちません（名と口がぶつかって止まります）。止まっているだけなら下の「停止・再起動」の `container start`、版を替えるなら「版を上げる」です。`container system start` の後に打ちます。
 
 ```sh
 container image pull ghcr.io/uraitakahito/token-usage-view:latest
@@ -39,7 +39,7 @@ container run -d --name token-usage-view -p 127.0.0.1:8822:8822 -m 200M -c 1 -e 
 > [!WARNING]
 > `-p` には必ず `127.0.0.1:` を書きます。`-p 8822:8822` と書くと LAN に開きます。
 
-## 止める・起こし直す
+## 停止・再起動
 
 ```sh
 container stop token-usage-view
@@ -69,7 +69,7 @@ container start token-usage-view
    container delete token-usage-view
    ```
 
-5. 新しい版で、「起こす」の `container run` を打ちます（3 で `v<version>` を取ったなら、末尾の `latest` も同じ字に替えます）。
+5. 新しい版で、「起動する」の `container run` を打ちます（3 で `v<version>` を取ったなら、末尾の `latest` も同じ字に替えます）。
 6. 「確かめる」の 1〜5 をします。2 の `version` が上げた版なら、上がっています。
 7. 開いたままのブラウザの画面を読み込み直します。
 
@@ -87,7 +87,7 @@ container start token-usage-view
 
 ## 決まり
 
-- **出すのは host の `127.0.0.1` だけ**: `-p` には必ず `127.0.0.1:` を書きます（上の「起こす」の注意）。container の中では `0.0.0.0:8822` で待ち受けますが、外へ出すのは host の `127.0.0.1:8822` だけです。
+- **出すのは host の `127.0.0.1` だけ**: `-p` には必ず `127.0.0.1:` を書きます（上の「起動する」の注意）。container の中では `0.0.0.0:8822` で待ち受けますが、外へ出すのは host の `127.0.0.1:8822` だけです。
 - **公開する写しは、作り物のデータから**: 本・README・PR に載せる画面の写しは、ブラウザの試験の偽の castlist（`e2e/stub.mjs`）に向けた画面から撮ります。動かしている castlist に向けた画面は、セッションの名やコストが出るので、公開する所に載せません。偽の相手は `cd e2e && STUB_LISTEN=127.0.0.1:18802 node stub.mjs` で起こし、下の「手元で試す」の命令に `TOKEN_USAGE_VIEW_CASTLIST_URL=http://127.0.0.1:18802` を足して向けます。
 
 ## 手元で試す
