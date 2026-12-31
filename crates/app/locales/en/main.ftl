@@ -33,9 +33,9 @@ obs-overlap-none = No session has rows in this bucket
 obs-hint = Move across the chart; every row points at the same time
 load-unset = No Prometheus address is set (TOKEN_USAGE_VIEW_PROMETHEUS_URL)
 
-# The filter row (period and team)
+# The filter row (period and project)
 filter-period = Period
-filter-project = Team
+filter-project = Project
 project-all = All
 period-24h = 24 hours
 period-7d = 7 days
@@ -98,7 +98,7 @@ session-open = Show only this session
 # The session screen
 session-title = Session { $name }
 session-model = model { $model } · effort { $effort }
-session-place = Team { $project } · role { $role } · subject { $subject }
+session-place = Project { $project } · role { $role } · subject { $subject }
 cli = CLI { $cli }
 session-unread = Cannot read the session's name and labels ({ $why })
 

@@ -82,7 +82,7 @@ container start token-usage-view
 1. `container list` で `token-usage-view` が `running`。
 2. `curl -fsS http://127.0.0.1:8822/healthz` が `{"now":"…","status":"ok","version":"<version>","web":"built"}` の中身を返す（`version` が起こした版。**`web` が `built`**: 埋め込んだ画面が build した物。`placeholder` なら、画面の入っていない image）。これは token-usage-view 自身が生きているかで、castlist には聞きません。
 3. `lsof -nP -iTCP:8822 -sTCP:LISTEN` が `127.0.0.1:8822` だけを出す（`*:` で始まる行があれば LAN に開いている）。
-4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に「概要」（期間と班の札・札 4 枚・コストの移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080 prometheus=http://machine-metrics.box:9090` です（Prometheus の設定が無ければ `prometheus=-`）。
+4. ブラウザで `http://127.0.0.1:8822/` を開き、上の帯に「token-usage-view」と版と 3 つの見方の名、その下に「概要」（期間とプロジェクトの札・札 4 枚・コストの移り・役割ごと・セッションごと）が出る。castlist に聞けなければ、その訳と「読み直す」が出る。出ない時は、`container logs token-usage-view` を読みます。頭の行は `token-usage-view <version> listen=0.0.0.0:8822 castlist=http://castlist.box:8080 prometheus=http://machine-metrics.box:9090` です（Prometheus の設定が無ければ `prometheus=-`）。
 5. ブラウザで `http://127.0.0.1:8822/observatory` を開き、「負荷との比較」の load の段に線が出る（「load を読めません」の訳が出れば、`TOKEN_USAGE_VIEW_PROMETHEUS_URL` と Prometheus の container を見る）。
 
 ## 決まり

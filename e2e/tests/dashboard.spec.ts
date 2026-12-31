@@ -34,12 +34,12 @@ for (const { url, asked, view, period } of [
       expect(json.session.data.window).toEqual({ tokens: 200000, set: true });
       expect(json.session.data.compactions.length).toBeGreaterThan(0);
       expect(json.context.peaks.length).toBeGreaterThan(0);
-      // 班は folder の終わりの名、課題は tpm.key から（tpm.subject の無い開発者のセッション）。
+      // プロジェクトは folder の終わりの名、課題は tpm.key から（tpm.subject の無い開発者のセッション）。
       expect(json.session.data).toMatchObject({ project: 'ai', role: 'software-engineer', subject: 'AI-118' });
     } else {
       expect(json.previous.state).toBe('ready');
       expect(json.context).toBeNull();
-      // 班の札は folder の終わりの名（引数も、この名で受ける）。path は答えの `path` に。
+      // プロジェクトの札は folder の終わりの名（引数も、この名で受ける）。path は答えの `path` に。
       const names = json.tally.projects.map((p: any) => p.name);
       expect(names).toEqual(expect.arrayContaining(['ai', 'four-keys']));
       expect(names.every((name: string) => !name.includes('/'))).toBe(true);
@@ -53,7 +53,7 @@ for (const { url, asked, view, period } of [
         expect(subject('director.1')).toBeNull();
         expect(json.tally.subjects.map((g: any) => g.name)).toEqual(expect.arrayContaining(['AI-118', 'CAPTURE-475', 'FK-12', null]));
       } else {
-        // project=ai は path /work/projects/ai の班に当たる。
+        // project=ai は path /work/projects/ai のプロジェクトに当たる。
         expect(json.tally.sessions.map((s: any) => s.name).sort()).toEqual(['ai-118-staff.1', 'ai-118-swe.1', 'audit.1', 'tpm.1']);
       }
     }

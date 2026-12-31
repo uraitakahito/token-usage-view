@@ -144,7 +144,7 @@ async fn 概要は_今と前の期間を聞いて_まとめて返す() {
 }
 
 #[tokio::test]
-async fn 班で絞っても_候補は減らず_前の期間も同じ班で絞る() {
+async fn プロジェクトで絞っても_候補は減らず_前の期間も同じプロジェクトで絞る() {
     let castlist = live().await;
     let answer: Usage = read(&app_on(&castlist.url()), "/api/usage?period=7d&project=web").await;
     assert_eq!((answer.period, answer.step), (Some(Period::Week), DAY));
@@ -155,7 +155,7 @@ async fn 班で絞っても_候補は減らず_前の期間も同じ班で絞る
         panic!("{:?}", answer.previous);
     };
     assert_eq!(previous.total.cost, 500);
-    // 班は castlist に渡さない。
+    // プロジェクトは castlist に渡さない。
     assert!(
         asked(&castlist, "/api/usage")
             .iter()
@@ -190,7 +190,7 @@ async fn セッションの画面は_そのセッションの行と頭を聞き_
         keys,
         ["tpm.compact-window", "tpm.key", "tpm.project", "tpm.role"]
     );
-    // 班は folder の終わりの名、課題はメンバーの Key の親。
+    // プロジェクトは folder の終わりの名、課題はメンバーの Key の親。
     assert_eq!(
         (
             head.project.as_deref(),

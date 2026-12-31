@@ -125,7 +125,7 @@ async fn レポートのコストは_api_usage_と同じ答えから描き_数�
     assert!(body.contains(&format!(
         r#"<a data-view="observatory" href="/observatory?{carried}">負荷との比較</a>"#
     )));
-    // 班の link も、引数を引き継いで班だけを替える。
+    // プロジェクトの link も、引数を引き継いでプロジェクトだけを替える。
     assert!(
         body.contains(&format!(r#"href="/paper?{carried}&amp;project=ai""#)),
         "{body}"

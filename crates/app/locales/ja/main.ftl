@@ -32,9 +32,9 @@ obs-overlap-none = この束ねに行の在ったセッションはありませ�
 obs-hint = 図の上で左右に動かすと、どの段も同じ時刻を指す
 load-unset = Prometheus の聞く先が設定されていません（TOKEN_USAGE_VIEW_PROMETHEUS_URL）
 
-# 上の行（期間と班）
+# 上の行（期間とプロジェクト）
 filter-period = 期間
-filter-project = 班
+filter-project = プロジェクト
 project-all = みな
 period-24h = 24 時間
 period-7d = 7 日
@@ -97,7 +97,7 @@ session-open = このセッションだけを見る
 # セッションの画面
 session-title = セッション { $name }
 session-model = model { $model } · effort { $effort }
-session-place = 班 { $project } · 役割 { $role } · 課題 { $subject }
+session-place = プロジェクト { $project } · 役割 { $role } · 課題 { $subject }
 cli = CLI { $cli }
 session-unread = セッションの名とラベルを読めません（{ $why }）
 

@@ -267,7 +267,7 @@ fn 概要は札と図と役割と表と割増を出す() {
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label} が無い");
     }
-    // 班の札。
+    // プロジェクトの札。
     harness.get_by_label("みな");
     harness.get_by_label("web-capture");
 }
@@ -290,7 +290,7 @@ fn セッションを押すとコストの内訳を開き_そのセッション�
 }
 
 #[test]
-fn 期間と班の札を押すと_url_を替えて読み直す() {
+fn 期間とプロジェクトの札を押すと_url_を替えて読み直す() {
     let mut harness = opened("", "/api/usage", body(&usage(None)));
     harness.get_by_label("7 日").click();
     harness.run();
@@ -371,7 +371,7 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で概要�
     harness.get_by_label("セッション ai-118-swe.1");
     harness.get_by_label("model claude-opus-5-5 · effort high");
     harness.get_by_label("tpm.role: software-engineer");
-    harness.get_by_label("班 ai · 役割 software-engineer · 課題 AI-118");
+    harness.get_by_label("プロジェクト ai · 役割 software-engineer · 課題 AI-118");
     // 文脈の伸びの図: いちばん大きい数と要約の回数、図、線の見方（窓の在るセッション）。
     harness.get_by_label("いちばん大きい 150.0 K tokens・要約 1 回");
     harness.get_by_label("文脈の伸びの図（いちばん大きい 150.0 K tokens）");
@@ -380,7 +380,7 @@ fn セッションの画面は頭に名とラベルを出し_戻る札で概要�
             .query_by_label_contains("赤い線: 自動の圧縮の窓")
             .is_some()
     );
-    // セッションの画面の既定の期間は 30 日。班の札は出さない。
+    // セッションの画面の既定の期間は 30 日。プロジェクトの札は出さない。
     let chosen = |label: &str| harness.get_by_label(label).accesskit_node().toggled();
     assert_eq!(chosen("30 日"), Some(egui::accesskit::Toggled::True));
     assert_eq!(chosen("24 時間"), Some(egui::accesskit::Toggled::False));

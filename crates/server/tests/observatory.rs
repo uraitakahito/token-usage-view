@@ -148,14 +148,14 @@ async fn 使用量の束ねと_セッションの帯と_load_を_1_つの答え�
 }
 
 #[tokio::test]
-async fn 期間と班は引数のまま_7_日は_10_分の点と_1_時間の束ね() {
+async fn 期間とプロジェクトは引数のまま_7_日は_10_分の点と_1_時間の束ね() {
     let (castlist, prometheus) = (castlist().await, prometheus().await);
     let path = "/api/observatory?period=7d&project=ai";
     let answer: Observatory = read(&app(&castlist.url(), Some(&prometheus.url())), path).await;
     assert_eq!(answer.period, Some(Period::Week));
     assert_eq!((answer.step, answer.bin), (600, 3_600));
     assert_eq!(answer.project.as_deref(), Some("ai"));
-    // 班で絞る（SE1 だけ）。候補は絞る前から。
+    // プロジェクトで絞る（SE1 だけ）。候補は絞る前から。
     assert_eq!(answer.tally.sessions.len(), 1);
     assert_eq!(
         answer.tally.usage.iter().map(|b| b.cost).sum::<i64>(),

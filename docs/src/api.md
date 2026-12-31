@@ -19,7 +19,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 |---|---|---|
 | `period` | 期間の長さ: `24h`・`7d`・`30d`。期間の終わりは、今を時の境に切り上げた時刻 | `24h`（`session` を付けた時は `30d`） |
 | `from`・`to` | 期間を直に決める（RFC 3339 の時刻。2 つとも付ける。`from <= toAt < to`。31 日まで）。`period` とは重ねない | 無い |
-| `project` | 班で絞る。値は班の見せる名（答えの `tally.projects[].name`。ラベル `tpm.project` の path の、folder の終わりの名）か、path そのもの。終わりの名が重なる班が在れば、終わりの名ではそのみなに当たる（候補の名は path になるので、画面の札は path を渡す）。castlist には渡さず、引いた行を server が絞る（絞っても班の候補は減らない）。答えの `project` は、受けた値のまま | 無い（みな） |
+| `project` | プロジェクトで絞る。値はプロジェクトの見せる名（答えの `tally.projects[].name`。ラベル `tpm.project` の path の、folder の終わりの名）か、path そのもの。終わりの名が重なるプロジェクトが在れば、終わりの名ではそのみなに当たる（候補の名は path になるので、画面の札は path を渡す）。castlist には渡さず、引いた行を server が絞る（絞ってもプロジェクトの候補は減らない）。答えの `project` は、受けた値のまま | 無い（みな） |
 | `session` | castlist のセッションの id（小文字の UUID。castlist の定義の `SessionId` の形。違えば castlist に聞かずに 400）。そのセッションの行だけ（castlist の `ListUsage` の `sessionId`）を読み、頭（名・ラベル・model・effort・CLI・自動の圧縮の窓・要約の時刻）を castlist の `GetSession` で引く | 無い（「概要」） |
 
 - 「概要」（`session` の無い時）は、前の期間の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間は、期間の長さだけ前へずらし、今の期間の過ぎた所と同じだけで切る（始まり = 期間の始まり − 長さ、終わり = 今 − 長さ。期間の終わりは時の境に切り上げた時刻で、まだ来ていない時間を含むため。過ぎ切った期間を `from`・`to` で決めた時は、すぐ前の同じ長さ）。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面と、まだ始まっていない期間（`from` が今より後。前の期間の長さが 0 になる）では聞かず、`previous` は `null`。
@@ -57,19 +57,19 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 
 - 時刻は UNIX のミリ秒、コストは 100 万分の 1 ドル、トークンは数。
 - `period` は、`from`・`to` で直に決めた時は `null`。`step` は図の刻みの長さ（3 日までは 1 時間、より長ければ 1 日。1 日の刻みは日本の日の 0 時に揃え、初めと終わりの刻みは期間で切る）。
-- `read` は読んだ行の数（班で絞る前）、`cut` は途中で止めた訳（`rows` 行が多すぎた・`time` 時間内に読み切れなかった。止めれば数は小さめ）。
+- `read` は読んだ行の数（プロジェクトで絞る前）、`cut` は途中で止めた訳（`rows` 行が多すぎた・`time` 時間内に読み切れなかった。止めれば数は小さめ）。
 - `session` は、セッションの画面の時だけ `{"state": "ready", "data": {"id", "name", "labels": [[鍵, 値], …], "model", "effort", "cli", "project", "role", "subject", "window", "compactions"}}` か `{"state": "failed", "data": <訳>}`。
-  - `project`・`role`・`subject`: 班の見せる名（folder の終わりの名）・役割・課題。下の「役割と課題の決まり」で読む（人（`kind` が `human`）のセッションは課題を持たない）。
+  - `project`・`role`・`subject`: プロジェクトの見せる名（folder の終わりの名）・役割・課題。下の「役割と課題の決まり」で読む（人（`kind` が `human`）のセッションは課題を持たない）。
   - `window`: 自動の圧縮の窓 `{"tokens", "set"}`。Claude Code（`cli` が `claude`）のセッションだけ。ラベル `tpm.compact-window`（トークンの数）が在れば `set` が `true`、無い・読めなければ既定の 400,000 の推し（`set` が `false`）。
   - `compactions`: 期間の内の要約（castlist の出来事 `compacted`）`[{"at", "tokens": [前, 後] | null}]`（時刻の順）。前と後のトークンの数は、出来事の詳しい記録の `preTokens`・`postTokens`。
 - `context` は、セッションの画面の時だけ、文脈の伸びの図の分 `{"peaks": [{"at", "tokens"}], "line": {"model", "tokens", "terms"} | null, "hours": [時刻]}`（「概要」では `null`）。
   - `peaks`: 時ごとの、main の API リクエスト（subagent の行は数えない）のいちばん大きい total input tokens（castlist の行の `peakTotalInputTokens`。`at` は時の初め。行の無い時は入れない）。
   - `line`: 長い入力の割増の境（境の在る model の行が在る時。行の `longThresholdTokens` を表の値より先に）。`hours`: 割増のリクエストの在った時。
-- `tally`（期間の内で、班で絞った行。期間は行の `toAt` で決める）:
+- `tally`（期間の内で、プロジェクトで絞った行。期間は行の `toAt` で決める）:
   - `total`: 行のあるセッションの数・リクエストの数・コスト・トークンの内訳（入力・cache の読み・cache の書き 5 分と 1 時間・出力）。cache の読みの割合は、画面が `cacheRead ÷（input + cacheRead + cacheWrite5m + cacheWrite1h）` で出す。
   - `costs`: コストの内訳。castlist の行のコストの内訳の 5 つの欄（`inputCostMicroUsd` ほか。任意の欄）が 5 つとも在る行は `parts` に足し、無い行のコストは `unsplit` に入れる（`parts` の和と `unsplit` で `cost`）。
   - `models`・`spans`: model ごとのコストの移り。model はコストの高い順に 5 つまで、ほかは `name` の無い「ほか」に束ねる。`spans[].costs` は `models` の順。
-  - `projects`: 班の候補（期間の内に行のあるセッションの、ラベル `tpm.project` の path ごと。セッションの多い順）。`name` は folder の終わりの名（`/work/projects/ai` → `ai`）で、ほかの班と終わりの名が重なる班は path。`path` はラベルの値。
+  - `projects`: プロジェクトの候補（期間の内に行のあるセッションの、ラベル `tpm.project` の path ごと。セッションの多い順）。`name` は folder の終わりの名（`/work/projects/ai` → `ai`）で、ほかのプロジェクトと終わりの名が重なるプロジェクトは path。`path` はラベルの値。
   - `roles`・`subjects`: 役割ごと・課題ごと（コストの高い順。読めないセッションは `name` が `null`）。下の「役割と課題の決まり」で読む。
   - `sessions`: セッションごと（コストの高い順）。`model` はコストのいちばん高い model、`effort` はいちばん後の行の effort。
   - `flows`: コストの流れ。行の model（「ほか」に束ねない）・役割・課題の組ごとのコスト（コストの高い順。役割と課題は `roles`・`subjects` と同じ決まりで、読めなければ `null`）。和は `total.cost`。レポートの帯の図が使う。
@@ -130,7 +130,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 - 時刻は、どれも UTC の UNIX の**秒**（`/api/usage` のミリ秒と違う。Prometheus の時刻に揃える）。コストは 100 万分の 1 ドル、トークンは数（入力・cache の読みと書き・出力の計）。
 - `step` は load の点の間（秒）。60・120・300・600・900・1800・3600 秒…のうち、期間の点が 2,000 を越えない、いちばん短い物（24 時間は 60 秒・7 日は 600 秒・30 日と 31 日は 1,800 秒）。どれも Prometheus が値を取る間（15 秒）の倍数。
 - `bin` はコストとトークンの束ねの長さ（秒）。同じ並びのうち `step` の倍数で、束ねの数が 200 を越えない、いちばん短い物（24 時間は 10 分・7 日は 1 時間・30 日は 6 時間）。束ねの境も load の点も、UNIX の秒の 0 からの `step` の倍数（UTC の境）なので、束ねの境はどれも load の点に重なる。
-- `usage`: 期間を `bin` の束ねに分けた物（時の順。行の無い束ねも 0 で入れる。初めと終わりの束ねは期間で切る）。castlist の行は、区間の終わり（`toAt`）の時刻の束ねに入れる（`/api/usage` と同じく、期間も `toAt` で決める）。班で絞った行。
+- `usage`: 期間を `bin` の束ねに分けた物（時の順。行の無い束ねも 0 で入れる。初めと終わりの束ねは期間で切る）。castlist の行は、区間の終わり（`toAt`）の時刻の束ねに入れる（`/api/usage` と同じく、期間も `toAt` で決める）。プロジェクトで絞った行。
   - `sessions`: その束ねに行の在ったセッションと、その束ねの中のコストとトークン（束ねの `cost`・`tokens` と同じ行から足す。和は束ねの物と同じ）。束ねの中のコストの高い順、同じなら id の順。行の無い束ねには入れない（`sessions` の帯がその束ねに掛かっていても）。名・役割・課題は、id で下の `sessions`（帯）を引く。
 - `sessions`: セッションの帯（始まりの順）。`from` は期間の内の行の区間の初め（`fromAt`）のいちばん早い時刻（期間の初めより前なら期間の初め）、`to` は区間の終わり（`toAt`）のいちばん遅い時刻。役割と課題は `/api/usage` と同じ決まり。
 - `projects`・`read`・`cut`・`project`・`period` は `/api/usage` と同じ（`asOf` は秒）。

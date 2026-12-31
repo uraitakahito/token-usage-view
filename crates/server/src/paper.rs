@@ -1,9 +1,9 @@
-//! `GET /paper?period=24h|7d|30d&from=&to=&project=<班>&session=<id>`: レポート。`/api/usage` と同じ引数を、同じ読み
+//! `GET /paper?period=24h|7d|30d&from=&to=&project=<プロジェクト>&session=<id>`: レポート。`/api/usage` と同じ引数を、同じ読み
 //! （[`usage::read`]。castlist の行を芯の計算でまとめる）で読み、その答え（[`Usage`]）から HTML と inline の SVG を組んで返す。
 //!
 //! - wasm も script も使わない。字は DOM に在るので、選んで写せ、ブラウザの検索と印刷が効く（`/paper.css` の `@media print`）。
 //! - 頁の頭に 3 つの見方の帯（「概要」・「レポート」・「負荷との比較」）を、URL の引数を引き継ぐ link で置く（「負荷との比較」はセッションを持たないので、
-//!   `session` だけは引き継がない）。期間と班の link も同じ。
+//!   `session` だけは引き継がない）。期間とプロジェクトの link も同じ。
 //! - 言語は `Accept-Language` の初めの言葉（[`words::Lang::from_header`]）。字は画面と同じ訳の file から引く。
 //! - 引数の誤り（400）と、castlist に聞けない時（503）は、`/api/usage` と同じ状態と型の名（header `X-Amzn-Errortype`）で、
 //!   訳を HTML で返す。
@@ -175,7 +175,7 @@ fn chip(out: &mut String, href: &str, label: &str, chosen: bool) {
     );
 }
 
-/// 期間と班の link（セッションのレポートは期間だけ）。
+/// 期間とプロジェクトの link（セッションのレポートは期間だけ）。
 fn filters(out: &mut String, usage: &Usage, pairs: &Pairs, words: Words) {
     out.push_str(r#"<nav class="filters"><span class="label">"#);
     out.push_str(&escape(&words.t("filter-period")));
@@ -201,7 +201,7 @@ fn filters(out: &mut String, usage: &Usage, pairs: &Pairs, words: Words) {
             .iter()
             .map(|p| p.name.as_str())
             .collect();
-        // 候補に無い今の班も出す（期間を替えても、選んだ班が消えないように）。
+        // 候補に無い今のプロジェクトも出す（期間を替えても、選んだプロジェクトが消えないように）。
         if let Some(current) = usage.project.as_deref().filter(|c| !names.contains(c)) {
             names.push(current);
         }
