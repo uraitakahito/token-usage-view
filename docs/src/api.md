@@ -1,4 +1,4 @@
-# 画面が読む API
+# HTTP API
 
 画面は、ブラウザから同じ源の `/api/…` だけを読む（CSP の `connect-src 'self'`）。castlist と host の負荷の Prometheus には server が聞き、画面の形にして返す。どの道も `GET` だけで、アクセス制御の層（`Host` が `127.0.0.1`・`localhost` でない要求を断る・時間切れは 5 秒、など）を通る。答えは控えない（聞かれるたびに castlist に聞き直す）。
 
@@ -6,7 +6,7 @@
 |---|---|
 | `GET /api/usage` | 使用量（「概要」と、セッションの画面）。下の節 |
 | `GET /api/observatory` | 負荷との比較（使用量を時刻で束ねたコストとトークン・セッションの帯・host の load）。下の節 |
-| `GET /paper` | レポート（HTML）。引数は `/api/usage` と同じ。下の「レポートの道」 |
+| `GET /paper` | レポート（HTML）。引数は `/api/usage` と同じ。下の「レポート」 |
 | `GET /observatory` | 「負荷との比較」の画面（`/` と同じ HTML。画面が path で見方を選ぶ） |
 | `GET /healthz` | token-usage-view 自身が生きているか（版・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
 | `GET /licenses/<名>` | 画面と一緒に配る物の許しの文 |
@@ -24,9 +24,9 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 
 - 「概要」（`session` の無い時）は、前の期間の行も並べて聞き、全体の数（`previous`）だけを返す。前の期間は、期間の長さだけ前へずらし、今の期間の過ぎた所と同じだけで切る（始まり = 期間の始まり − 長さ、終わり = 今 − 長さ。期間の終わりは時の境に切り上げた時刻で、まだ来ていない時間を含むため。過ぎ切った期間を `from`・`to` で決めた時は、すぐ前の同じ長さ）。前の期間を聞けなくても、その所だけを訳にして 200 で返す。セッションの画面と、まだ始まっていない期間（`from` が今より後。前の期間の長さが 0 になる）では聞かず、`previous` は `null`。
 - セッションの頭を引けなくても（castlist に無い id は訳 `session-unknown`）、行は返す。
-- 期間の行を聞けなければ、下の「誤りの答え」（503 `Unavailable`。castlist が引数を断れば 400 `ValidationException`）。
+- 期間の行を聞けなければ、下の「エラー応答」（503 `Unavailable`。castlist が引数を断れば 400 `ValidationException`）。
 
-### 答え
+### 応答
 
 ```json
 {
@@ -83,7 +83,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 - 課題: ラベル `tpm.subject` → ラベル `tpm.key` の親（メンバーの Key `CAPTURE-475.staff` は `CAPTURE-475`。`.` の後が英小文字・数字・`-` だけの時に切る）→ 名の決まりの `<Key>`、の順。ただし課題をまたぐ役割（`tpm`・`director`・`auditor`・`devops-engineer`）と、人のセッション（`GetSession` の `kind` が `human`。`ListUsage` の行のセッションは種類を持たないので、頭だけ）は課題を持たない。
 - 課題の Key は、大小をそろえて束ねる（名の決まりから読む `ai-118` とラベルの `AI-118` は 1 つの課題）。見せる綴りは、ラベルから取った綴りを名から読んだ綴りより先に使う（`subjects[].name` とセッションの `subject` が同じ綴りになる）。
 
-### 引数の誤り
+### 引数のエラー
 
 400 `ValidationException` で、訳の鍵は次のとおり（castlist には聞かない）。
 
@@ -106,7 +106,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 
 | 引数 | 中身 | 既定 |
 |---|---|---|
-| `period`・`from`・`to`・`project` | `/api/usage` と同じ（誤りも同じ 400。下の「引数の誤り」） | `/api/usage` と同じ（`24h`） |
+| `period`・`from`・`to`・`project` | `/api/usage` と同じ（誤りも同じ 400。下の「引数のエラー」） | `/api/usage` と同じ（`24h`） |
 
 `session` は受けない（`params-unknown`）。Prometheus に送る問いの字は server が決めた `node_load1{job="node"}` だけで、引数から組まない（引数から作るのは、時刻と点の間の数だけ）。
 
@@ -140,7 +140,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
   - どれも、答えは 200 のまま（ほかの節は出す）。
 - 期間の行を castlist に聞けなければ、`/api/usage` と同じ誤りの答え（503 `Unavailable` など）。
 
-## レポートの道（`GET /paper`）
+## レポート（`GET /paper`）
 
 レポートの HTML（[画面](screen.md#レポートpaper)）。引数と、castlist への問いは `/api/usage` と同じで、同じ答え（上の形）から組む。答えは控えない。
 
@@ -148,7 +148,7 @@ castlist の使用量の行（`ListUsage`）を期間の内でみな引き（ペ
 - 引数の誤りと castlist に聞けない時は、`/api/usage` と同じ状態（400・503 など）と header `X-Amzn-Errortype` の型の名で、訳を HTML で返す。
 - CSP は、ほかの画面より狭い `default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`（script を許さない。style は server の配る `/paper.css` だけで、inline の `<style>` も `style` 属性も許さない）。
 
-## 誤りの答え
+## エラー応答
 
 画面が読む道が断る時は、header `X-Amzn-Errortype` に型の名を付け、本文を `{"message":…,"why":…}` にする。`why` は訳の鍵と値で、画面が選んだ言語で組む。`message` は `curl` や記録で読むための字（鍵と値を並べた物）。
 
