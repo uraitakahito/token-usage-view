@@ -29,7 +29,7 @@ hyper = { version = "1", default-features = false, features = ["client", "http1"
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
 # 呼ぶ先に渡す・返す時刻の型。
 aws-smithy-types = "1.9.4"
-# レポート（/paper）の字。画面と同じ訳の file（crates/app/locales/）を引く（画面と同じ版。糸をまたいで使う束）。
+# レポート（/paper）の字。画面と同じ訳の file（crates/app/locales/）を引く（画面と同じバージョン。糸をまたいで使う束）。
 fluent-bundle = "0.16"
 # json は、/api/… の答え。
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }

@@ -5,7 +5,7 @@ AI（Claude Code・Codex CLI）のトークンの使用量とコストを見せ�
 ## 作り
 
 - `crates/server`: 画面を配る server（package `token-usage-view`・binary `token-usage-view-server`）。アクセス制御・`/healthz`・画面の file・`/licenses/`・画面が読む道 `/api/usage`（`src/usage.rs`。castlist の `ListUsage`・`GetSession` を `src/upstream/castlist.rs` で読む）・レポート `/paper`（`src/paper.rs`。同じ答えから HTML と SVG を組む。字は app の `locales/` を引く）・「負荷との比較」の道 `/api/observatory`（`src/observatory.rs`。使用量の行と、host の負荷の Prometheus の `node_load1` を `src/upstream/prometheus.rs` で読む）。data も鍵も token も持たない。
-- `crates/core`: server と画面の両方が使う物（名と版・訳の鍵と値・節ごとの成否・誤りの答えの本文・数と時刻と URL の引数の字・`/api/usage` の答えの型と使用量をまとめる計算 `src/usage/`・`/api/observatory` の答えの型と時刻の束ね・点の間の決め `src/observatory.rs`）。HTTP・時計・file に触れない。wasm でも build する。
+- `crates/core`: server と画面の両方が使う物（名とバージョン・訳の鍵と値・節ごとの成否・誤りの答えの本文・数と時刻と URL の引数の字・`/api/usage` の答えの型と使用量をまとめる計算 `src/usage/`・`/api/observatory` の答えの型と時刻の束ね・点の間の決め `src/observatory.rs`）。HTTP・時計・file に触れない。wasm でも build する。
 - `crates/app`: 画面（egui を WebAssembly にして server が配る。「概要」 `src/dashboard.rs` と「負荷との比較」 `src/observatory.rs` の 2 枚を path で選ぶ）。暗い地だけ。字は `locales/{ja,en}/main.ftl`。
 - `crates/castlist-client`: castlist の定義（`model/castlist/`）から `ci/gen.sh` が作った crate。手で直さない。
 - 設定は `TOKEN_USAGE_VIEW_LISTEN`（既定 `127.0.0.1:8822`）・`TOKEN_USAGE_VIEW_CASTLIST_URL`（既定 `http://127.0.0.1:8802`）・`TOKEN_USAGE_VIEW_PROMETHEUS_URL`（既定は無し＝load を読まない。動かす所では `http://machine-metrics.box:9090`、container の外からは `http://127.0.0.1:8810`）だけ。

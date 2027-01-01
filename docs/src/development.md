@@ -2,13 +2,13 @@
 
 ## 道具
 
-Rust は `rustup` で入れる（Homebrew の `rust` は `rust-toolchain.toml` を読まない）。版は `rust-toolchain.toml` が決め、この repo の中で `cargo` を打つと、その版と、画面を WebAssembly にする時の target（`wasm32-unknown-unknown`）が入って使われる。
+Rust は `rustup` で入れる（Homebrew の `rust` は `rust-toolchain.toml` を読まない）。バージョンは `rust-toolchain.toml` が決め、この repo の中で `cargo` を打つと、そのバージョンと、画面を WebAssembly にする時の target（`wasm32-unknown-unknown`）が入って使われる。
 
-Rust の版を上げる時は、`Containerfile` の build の段の image（`rust:<版>-alpine`）の tag と digest も一緒に替える。この image は、Docker Hub でなく ECR Public（`public.ecr.aws/docker/library/rust`。Docker の公式の image の写し）から取る。digest は `docker buildx imagetools inspect public.ecr.aws/docker/library/rust:<版>-alpine` の `Digest`。CI と release は、ECR Public が送り元の IP の月の上限（login 無しで 500 GB。GitHub の runner は IP を共用する）で断った時と、取り直しを使い切った時に、同じ digest を予備の `mirror.gcr.io/library/rust`（Google の、Docker Hub の公式の image の写し）から取って build する（`ci/pull-image.sh --build-args`）。予備は写し（cache）で、古い digest やまだ写していない digest を持たないことがあるので、替えたら `docker buildx imagetools inspect mirror.gcr.io/library/rust@<digest>` が同じ digest を返すかも見る。
+Rust のバージョンを上げる時は、`Containerfile` の build の段の image（`rust:<バージョン>-alpine`）の tag と digest も一緒に替える。この image は、Docker Hub でなく ECR Public（`public.ecr.aws/docker/library/rust`。Docker の公式の image の写し）から取る。digest は `docker buildx imagetools inspect public.ecr.aws/docker/library/rust:<バージョン>-alpine` の `Digest`。CI と release は、ECR Public が送り元の IP の月の上限（login 無しで 500 GB。GitHub の runner は IP を共用する）で断った時と、取り直しを使い切った時に、同じ digest を予備の `mirror.gcr.io/library/rust`（Google の、Docker Hub の公式の image の写し）から取って build する（`ci/pull-image.sh --build-args`）。予備は写し（cache）で、古い digest やまだ写していない digest を持たないことがあるので、替えたら `docker buildx imagetools inspect mirror.gcr.io/library/rust@<digest>` が同じ digest を返すかも見る。
 
-CI の job `advisories` の cargo-deny は、release の binary を版と checksum で固定して置く。上げる時は `.github/workflows/ci.yml` の `CARGO_DENY_VERSION` と `CARGO_DENY_SHA256` を一緒に替える（checksum は、[cargo-deny の release](https://github.com/EmbarkStudios/cargo-deny/releases) に付いている `…-x86_64-unknown-linux-musl.tar.gz.sha256` の値）。
+CI の job `advisories` の cargo-deny は、release の binary をバージョンと checksum で固定して置く。上げる時は `.github/workflows/ci.yml` の `CARGO_DENY_VERSION` と `CARGO_DENY_SHA256` を一緒に替える（checksum は、[cargo-deny の release](https://github.com/EmbarkStudios/cargo-deny/releases) に付いている `…-x86_64-unknown-linux-musl.tar.gz.sha256` の値）。
 
-依存の crate は、公開から 2 日たっていない版を新しく選ばない（`.cargo/config.toml`。`Cargo.lock` にある版は、そのまま使う）。
+依存の crate は、公開から 2 日たっていないバージョンを新しく選ばない（`.cargo/config.toml`。`Cargo.lock` にあるバージョンは、そのまま使う）。
 
 ```sh
 cargo fmt --all --check
@@ -35,10 +35,10 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 | 所 | 中身 |
 |---|---|
 | `crates/server/` | server（package `token-usage-view`・binary `token-usage-view-server`）。`src/config.rs` 設定・`src/guard.rs` アクセス制御（時間切れも）・`src/errors.rs` 断る答えの形と字・`src/lib.rs` パス（`/healthz` と、層の重ね方）と設定の既定・`src/usage.rs` 画面が読む道 `/api/usage`・`src/params.rs` その引数・`src/paper.rs` と `src/paper/` レポート `/paper`（同じ答えから HTML を組む。`flow.rs` コストの流れの図・`words.rs` 字の言葉。画面の `locales/` の訳の file を埋め込む）・`src/observatory.rs` 「負荷との比較」の道 `/api/observatory`・`src/upstream.rs` と `src/upstream/` 呼ぶ先（`castlist.rs` は castlist の `ListUsage`・`GetSession` で、Host は `127.0.0.1` にして送る。`prometheus.rs` は host の負荷の Prometheus の `query_range` で、送る問いの字は決めた物だけ）に聞く所・`src/web.rs` 画面を配るパス・`src/licenses.rs` 許しの文のパス（`/licenses/<名>`）・`build.rs` build した画面（無ければ代わりの物）を埋め込む支度 |
-| `crates/server/web-src/` | 画面の入口の HTML・style・起こす script・tab の印（`index.html`・`app.css`・`boot.js`・`favicon.svg`）と、レポートの style（`paper.css`。レポートの CSP は inline の style を許さないので、色と大きさはみなここ）。inline の script・`<style>` は書かない（CSP が断る。要素の `style` 属性だけは、eframe 0.38 が文字の入力の要素などの位置を書くので許す。egui・eframe の版を上げた時は、ブラウザの試験の「CSP の違反は 0」で、要る許しが増えていないかを見る） |
+| `crates/server/web-src/` | 画面の入口の HTML・style・起こす script・tab の印（`index.html`・`app.css`・`boot.js`・`favicon.svg`）と、レポートの style（`paper.css`。レポートの CSP は inline の style を許さないので、色と大きさは全てここ）。inline の script・`<style>` は書かない（CSP が断る。要素の `style` 属性だけは、eframe 0.38 が文字の入力の要素などの位置を書くので許す。egui・eframe のバージョンを上げた時は、ブラウザの試験の「CSP の違反は 0」で、要る許しが増えていないかを見る） |
 | `crates/server/web/` | build した画面（`screen.js`・`screen_bg.wasm`）。`ci/build-web.sh` が置く。**git には入れない** |
 | `crates/app/` | 画面（package `token-usage-view-app`。egui）。`src/lib.rs` 入口・`src/app.rs` 画面の状態と頼み（読む・URL を替える）・`src/dashboard.rs` 「概要」・`src/observatory.rs` 「負荷との比較」（同じ時間の軸で重ねる 4 つの段と右の板）・`src/chart.rs` コストの移りの図・`src/shapes.rs` 役割の印・`src/parts.rs` 小さい部品・`src/remote.rs` server から読む物・`src/theme.rs` 色（暗い地だけ）・`src/i18n.rs` 字の言葉（`locales/ja/main.ftl`・`locales/en/main.ftl` を埋め込む。Fluent）・`src/web.rs` ブラウザの入口（wasm の時だけ。`/api/…` を読む・履歴・`data-` の欄）。native でも build・test でき（`tests/` は egui_kittest で部品を名で引く）、eframe・wasm-bindgen は wasm の時だけの依存 |
-| `crates/core/` | 芯（package `token-usage-view-core`）。画面の名と版・節ごとの成否・訳の鍵と値・誤りの答えの本文と、数・期間・時刻・URL の引数の字の書き方と、`/api/usage` の答えの型と使用量の行をまとめる計算・`/api/observatory` の答えの型と時刻の束ね・点の間の決め（`src/observatory.rs`）（`src/usage/`。`summary.rs` 全体・model・役割・課題・セッション、`long.rs` 長い入力の割増、`labels.rs` ラベルから役割・課題・プロジェクトを読む決まり、`context.rs` 文脈の伸びの図）。画面を持たず、async でもない。server と画面の両方が使う（wasm でも build する。呼ぶ側の crate には依らない） |
+| `crates/core/` | 芯（package `token-usage-view-core`）。画面の名とバージョン・節ごとの成否・訳の鍵と値・誤りの答えの本文と、数・期間・時刻・URL の引数の字の書き方と、`/api/usage` の答えの型と使用量の行をまとめる計算・`/api/observatory` の答えの型と時刻の束ね・点の間の決め（`src/observatory.rs`）（`src/usage/`。`summary.rs` 全体・model・役割・課題・セッション、`long.rs` 長い入力の割増、`labels.rs` ラベルから役割・課題・プロジェクトを読む決まり、`context.rs` 文脈の伸びの図）。画面を持たず、async でもない。server と画面の両方が使う（wasm でも build する。呼ぶ側の crate には依らない） |
 | `crates/castlist-client/` | castlist を呼ぶ側の crate（package `castlist_client`）。`model/` の定義から `ci/gen.sh` が作った物で、**手で直さない**。server が使う |
 | `model/` | 呼ぶ先の定義（Smithy）。`castlist/` は、castlist の release の tag の `model/model/` から取った物（`ci/gen.sh` が digest で固める）、`smithy-build.json` は呼ぶ側の crate だけを作る設定、`smithy-lock.json` は生成器とその依存の jar の一覧（`ci/gen.sh --lock` が書く） |
 | `e2e/` | 画面のブラウザの試験（Playwright。下の「ブラウザの試験」）。`stub.mjs` 偽の castlist と偽の Prometheus・`tests/` 試験 |
@@ -47,7 +47,7 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 
 ## ブラウザの試験
 
-`e2e/` は、画面を本物のブラウザ（Playwright の Chromium）で開く試験です。偽の castlist と偽の Prometheus（どちらも `e2e/stub.mjs`）と、同じ commit の `token-usage-view-server` を、それぞれ `127.0.0.1:0` で起こし、起きた行の `listen=` から port を読んで向けます（`e2e/playwright.config.ts`。server の `TOKEN_USAGE_VIEW_CASTLIST_URL` と `TOKEN_USAGE_VIEW_PROMETHEUS_URL` を、どちらも偽の相手に向ける）。Node の版は `e2e/.node-version`、依存は `e2e/pnpm-lock.yaml` のとおりで、公開から 2 日たっていない版は入れません（`e2e/pnpm-workspace.yaml`）。
+`e2e/` は、画面を本物のブラウザ（Playwright の Chromium）で開く試験です。偽の castlist と偽の Prometheus（どちらも `e2e/stub.mjs`）と、同じ commit の `token-usage-view-server` を、それぞれ `127.0.0.1:0` で起こし、起きた行の `listen=` から port を読んで向けます（`e2e/playwright.config.ts`。server の `TOKEN_USAGE_VIEW_CASTLIST_URL` と `TOKEN_USAGE_VIEW_PROMETHEUS_URL` を、どちらも偽の相手に向ける）。Node のバージョンは `e2e/.node-version`、依存は `e2e/pnpm-lock.yaml` のとおりで、公開から 2 日たっていないバージョンは入れません（`e2e/pnpm-workspace.yaml`）。
 
 - 見る物: 開くと console の誤りと CSP の違反が無く、画面が起き（`data-state` が `ready`）、題が `token-usage-view`・ブラウザの言葉が `data-lang` に出る・`/healthz` の `web` が `built`。概要（`/`・`/?period=7d&project=ai`）とセッションの画面（`/?session=<id>`）は、画面が読んだ `/api/usage` の答えと、`data-view`（`dashboard`・`session`）・`data-usage`（`loading`・`ready`・`failed`）を見ます。プロジェクトの名（folder の終わりの名）と課題の読み方（`tpm.key` の親・課題をまたぐ役割）も見ます。セッションの画面は、自動の圧縮の窓・要約の時刻・文脈の伸びの図の分も見ます。知らない引数と、形の違うセッションの id は 400 で、`data-usage` が `failed`。画面は canvas 1 枚なので、`document.body` の `data-` の欄を読みます。レポート（`/paper`）は DOM を読みます: 大きな字のコストが `/api/usage` の合計と同じ・字を選べる・script が無い・印刷の形で帯を隠す・帯の link が引数を引き継ぐ・知らない引数は 400 の訳の頁。負荷との比較（`/observatory`）は、レポートの帯の link から入り、`data-view`（`observatory`）・`data-usage`・`data-load`（load の節の `ready`・`failed`）と、画面が読んだ `/api/observatory` の答え（点の間と束ね・load の点・プロジェクトで絞ったセッション）を見ます。`/api/observatory` が `session` を 400 で断ることも見ます。
 - `stub.mjs` は、castlist の `ListUsage`（作り物のセッション 8 つの行。ラベルは本物の形: プロジェクトは folder の path、開発者は `tpm.subject` を持たず `tpm.key` が課題、Staff は `<課題>.staff` の Key、tpm などは課題をまたぐ Key。窓が 3 日までなら 1 時間ごと、より長ければ 6 時間ごと。`sessionId` で絞った問いは 1 時間ごと。`maxResults` ごとにページを分ける。最大の total input tokens は要約から要約まで伸びる）と `GetSession`（直近 31 日の要約の出来事。ai-118-swe.1 だけが自動の圧縮の窓のラベル（200,000）を持つ。無い id は 404 `NotFound`）に、定義の形で答えます（`/healthz` にも答える）。Prometheus の `GET /api/v1/query_range` にも、`node_load1{job="node"}` の問いだけに、日本の昼に高く夜に低い作り物の load で答えます（ほかの問いの字は 400）。行の時刻は問いの窓から作り、コストは時刻から決まるので、前の期間との差も出ます。
@@ -58,7 +58,7 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 
 | file | 中身 |
 |---|---|
-| `build-web.sh` | 画面を WebAssembly にして `crates/server/web/` に置く。wasm-bindgen の CLI は、`Cargo.lock` の版の release の binary を、表の digest と突き合わせて取る |
+| `build-web.sh` | 画面を WebAssembly にして `crates/server/web/` に置く。wasm-bindgen の CLI は、`Cargo.lock` のバージョンの release の binary を、表の digest と突き合わせて取る |
 | `check-wording.sh`・`test-check-wording.sh` | 字の見張りと、その試験 |
 | `docs-build.sh`・`test-docs-build.sh` | この本を `mdbook build docs` で作り、ERROR・WARN の行が出たら落とす（mdbook は `\{{#include …}}` の先が無くても exit 0 で終わる。SUMMARY.md の章の file が無い時は、`book.toml` の `create-missing = false` で mdbook が落ちる）と、その試験 |
 | `docs-only.sh`・`test-docs-only.sh` | PR が文書（`README.md` と `docs/` の下）だけを変えたかの判じと、その試験 |
@@ -66,10 +66,10 @@ shellcheck ci/*.sh               # ci/ の script の書き方
 | `check-image.sh`・`check-licenses.sh`・`scan-binary.sh`・`image-contents.txt`・`strings-deny.txt`・`strings-allow.txt` | 出す image に入ってよい物だけが入っているか（中身の一覧・設定・許しの文の一覧・秘密の走査） |
 | `smoke-image.sh` | image が空の image の中で起き、画面を配り、断るべき物を断り、止める合図で 0 で終わり、起こし直せるか（手元で流す時は、ほかの試しと口が重ならないよう、空いている口を `SMOKE_PORT` で渡す） |
 | `gen.sh` | 定義を呼ぶ先の tag から取り直し（digest で見る）、呼ぶ側の crate（`crates/castlist-client/`）を作り直す。`--check` は取りに行かずに、入れてある定義を digest で見て、作り直した crate を入れてある物と比べる。`--lock` は `model/smithy-lock.json` を作り直す |
-| `upstream.env` | 定義を取った castlist の版（`CASTLIST_VERSION`。tag は `v<版>`）。`gen.sh` が読む |
-| `check-release-version.sh`・`test-check-release-version.sh` | tag の版が、`Cargo.toml` の版と `CHANGELOG.md` の節（`## <版>`）と合うか（release の workflow が使う）と、その試験 |
-| `is-newest-release.sh`・`test-is-newest-release.sh` | その tag が、rc でない版のうちいちばん新しいか（`latest` を付けるかの判じ）と、その試験 |
-| `check-image-absent.sh`・`test-check-image-absent.sh` | その版の image がまだ registry に無いか（同じ版を 2 度置かない）と、その試験 |
+| `upstream.env` | 定義を取った castlist のバージョン（`CASTLIST_VERSION`。tag は `v<バージョン>`）。`gen.sh` が読む |
+| `check-release-version.sh`・`test-check-release-version.sh` | tag のバージョンが、`Cargo.toml` のバージョンと `CHANGELOG.md` の節（`## <バージョン>`）と合うか（release の workflow が使う）と、その試験 |
+| `is-newest-release.sh`・`test-is-newest-release.sh` | その tag が、rc でないバージョンのうちいちばん新しいか（`latest` を付けるかの判じ）と、その試験 |
+| `check-image-absent.sh`・`test-check-image-absent.sh` | そのバージョンの image がまだ registry に無いか（同じバージョンを 2 度置かない）と、その試験 |
 | `push-image.sh`・`test-push-image.sh` | release の image を registry に置く（ghcr.io が「unknown blob」などで断ったら、置くだけをやり直す）と、その試験 |
 
 ## CI が流す job
@@ -92,15 +92,15 @@ release の tag（`v*`）では `release.yml` が image を置き、release を�
 
 token-usage-view は自分の定義を持たず、castlist の定義（Smithy）から作った呼ぶ側の crate で読みます（server が呼ぶ。画面はブラウザから同じ源の `/api` だけを読む）。
 
-- 定義（`model/castlist/`）は、castlist の release の tag（版は `ci/upstream.env`）の `model/model/` の file を、1 byte も変えずに取った物です。file ごとの digest は `ci/gen.sh` の `PINS` に固めてあり、`ci/gen.sh --check` は取りに行かずに、入れてある file を digest で見ます。固めた file のほかの物が folder に在っても落ちます。
+- 定義（`model/castlist/`）は、castlist の release の tag（バージョンは `ci/upstream.env`）の `model/model/` の file を、1 byte も変えずに取った物です。file ごとの digest は `ci/gen.sh` の `PINS` に固めてあり、`ci/gen.sh --check` は取りに行かずに、入れてある file を digest で見ます。固めた file のほかの物が folder に在っても落ちます。
 - 生成した crate（`crates/castlist-client/`）は repo に入れ、**手で直さない**。workspace の member ですが、既定の命令（`default-members`）の外で、clippy は掛けません（server の crate が引くと `cargo clippy` も見るので、`ci/gen.sh` が `lib.rs` の頭に `#![allow(clippy::all)]` を足します）。fmt は `ci/gen.sh` が `rust-toolchain.toml` の rustfmt で整えた物を、`cargo fmt --all --check` が見ます。
 - `ci/gen.sh` は、作った crate の `Cargo.toml` の既定の features から TLS の client（`rustls`・`default-https-client`）を外し、`publish = false` を足します（呼ぶのは `http://` だけ。HTTP の client は server が渡す）。
-- 生成器の版は `model/smithy-build.json`（Maven の物）と `ci/gen.sh`（Smithy の CLI と digest）に書きます（Smithy の CLI は版と digest を固めて取る・Maven の物は公開から 2 日たった物だけ・jar は `model/smithy-lock.json` の一覧と sha1 で取る）。`ci/gen.sh` が要る物: `curl`・`unzip`・`jq`・`shasum` か（`sha256sum` と `sha1sum`）・`rustfmt`。
+- 生成器のバージョンは `model/smithy-build.json`（Maven の物）と `ci/gen.sh`（Smithy の CLI と digest）に書きます（Smithy の CLI はバージョンと digest を固めて取る・Maven の物は公開から 2 日たった物だけ・jar は `model/smithy-lock.json` の一覧と sha1 で取る）。`ci/gen.sh` が要る物: `curl`・`unzip`・`jq`・`shasum` か（`sha256sum` と `sha1sum`）・`rustfmt`。
 - 定義の注には、呼ぶ先の文書の字（ほかの道具の名など）が入るので、`model/castlist/` と、作った crate は、字の見張り（`ci/check-wording.sh`）の外に置きます。
 
-### 呼ぶ先の版を上げる時
+### 呼ぶ先のバージョンを上げる時
 
 1. `ci/upstream.env` の `CASTLIST_VERSION` を替える。
 2. その tag の `model/model/` の file の sha256 を取り、`ci/gen.sh` の `PINS` の digest を替える（file が増えた・減った時は、行も合わせる）。
-3. `ci/gen.sh` を流す（tag から定義を取り直し、digest を見て、crate を作り直す）。取った定義と作り直した crate を、同じ commit に入れる。呼ぶ先の生成器の版（`model/smithy-build.json`）が替わっていれば、ここの `model/smithy-build.json` も合わせ、`ci/gen.sh --lock` で一覧を作り直す。
+3. `ci/gen.sh` を流す（tag から定義を取り直し、digest を見て、crate を作り直す）。取った定義と作り直した crate を、同じ commit に入れる。呼ぶ先の生成器のバージョン（`model/smithy-build.json`）が替わっていれば、ここの `model/smithy-build.json` も合わせ、`ci/gen.sh --lock` で一覧を作り直す。
 4. `cargo test --locked` と `cargo test --locked -p castlist_client` を流し、PR を出す。

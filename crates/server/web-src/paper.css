@@ -30,7 +30,7 @@ a {
   color: inherit;
 }
 
-/* 上の帯: 名と版、3 つの見方。 */
+/* 上の帯: 名とバージョン、3 つの見方。 */
 .bar {
   display: flex;
   flex-wrap: wrap;
