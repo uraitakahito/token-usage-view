@@ -48,8 +48,8 @@ container start token-usage-view
 
 - host を起こし直すと止まったままになります。`container system start` の後に `container start token-usage-view` を打ち、「動作確認」をします。
 
-<!-- 前の見出し「バージョンを上げる」へのリンク（出した release の文に在る）の着く所。消さない。 -->
-<div id="バージョンを上げる"></div>
+<!-- 前の見出し「版を上げる」へのリンク（出した release の文に在る）の着く所。消さない。 -->
+<div id="版を上げる"></div>
 
 ## アップデート
 

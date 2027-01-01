@@ -177,8 +177,8 @@ jobs:
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
           echo "${GITHUB_REF_NAME}: いちばん新しいバージョンか ${newest}"
       # 置いた manifest を、作り直さずに名 latest でも指す（--prefer-index=false: 既定では単一の manifest を list で包み、digest が替わる）。
-      # その後、latest を取り直し、latest の digest がバージョンの digest と同じかを見る。
-      - name: latest を置き、取り直してバージョンと同じ digest かを見る
+      # その後、latest を取り直し、latest の digest がそのバージョンの tag の digest と同じかを見る。
+      - name: latest を置き、取り直してバージョンの tag と同じ digest かを見る
         if: steps.newest.outputs.newest == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
