@@ -2,7 +2,7 @@
 # 引数（{ $名 }）は画面が埋める。レポート（/paper）の字も、server がこの file から引く。鍵のうち、upstream-・params-・period-・session-unknown・internal-error・load-unset は、server が答えに書く訳の鍵。
 
 # 画面の頭
-version = 版 { $version }
+version = バージョン { $version }
 
 # 見方（上の帯）
 view-dashboard = 概要

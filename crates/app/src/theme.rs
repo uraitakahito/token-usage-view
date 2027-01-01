@@ -51,7 +51,7 @@ pub fn apply(ctx: &Context) {
         visuals.widgets.inactive.weak_bg_fill = CARD;
         visuals.widgets.inactive.bg_fill = CARD;
         visuals.selection.bg_fill = ACCENT.gamma_multiply(0.35);
-        // 既定は 9 px で、控えめな字（版・注）が読みにくい。
+        // 既定は 9 px で、控えめな字（バージョン・注）が読みにくい。
         style
             .text_styles
             .insert(TextStyle::Small, FontId::proportional(11.0));

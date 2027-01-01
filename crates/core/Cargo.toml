@@ -1,5 +1,5 @@
 # token-usage-view の芯: server（crates/server）と、画面（crates/app。WebAssembly）の両方が使う物を置く所。
-# 画面を持たず、async でもない。画面の名と版・節ごとの成否・画面に出す字（訳の鍵と値）・誤りの答えの本文と、数・時刻・URL の
+# 画面を持たず、async でもない。画面の名とバージョン・節ごとの成否・画面に出す字（訳の鍵と値）・誤りの答えの本文と、数・時刻・URL の
 # 引数の字を置く。HTTP・時計・file には触れない（今の時刻は、呼ぶ側が渡す）。
 # 呼ぶ側の crate（crates/castlist-client）には依らない（画面の wasm に入れないため）。
 [package]

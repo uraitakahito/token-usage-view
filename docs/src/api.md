@@ -8,7 +8,7 @@
 | `GET /api/observatory` | 負荷との比較（使用量を時刻で束ねたコストとトークン・セッションの帯・host の load）。下の節 |
 | `GET /paper` | レポート（HTML）。引数は `/api/usage` と同じ。下の「レポート」 |
 | `GET /observatory` | 「負荷との比較」の画面（`/` と同じ HTML。画面が path で見方を選ぶ） |
-| `GET /healthz` | token-usage-view 自身が生きているか（版・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
+| `GET /healthz` | token-usage-view 自身が生きているか（バージョン・今の時刻・埋め込んだ画面が build した物か）。castlist には聞かない |
 | `GET /licenses/<名>` | 画面と一緒に配る物の許しの文 |
 
 ## `GET /api/usage`

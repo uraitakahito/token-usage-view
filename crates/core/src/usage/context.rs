@@ -17,7 +17,7 @@ pub const COMPACT_WINDOW_LABEL: &str = "tpm.compact-window";
 
 /// 窓を渡していない Claude Code のセッションの窓（トークンの数）。Claude Code の公式の文書
 /// （<https://code.claude.com/docs/en/model-config>）の値で、"On current models with a native 1M context window, `auto` is 400K"
-/// （"compaction runs at about 367K tokens"）。Claude Code の版で替わりうる（2.1.334 より前は 1M）ので、替わったらここを直す。
+/// （"compaction runs at about 367K tokens"）。Claude Code のバージョンで替わりうる（2.1.334 より前は 1M）ので、替わったらここを直す。
 pub const DEFAULT_COMPACT_WINDOW: i64 = 400_000;
 
 /// 出来事の種類: 要約（圧縮）。

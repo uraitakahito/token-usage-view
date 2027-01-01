@@ -191,11 +191,11 @@ fn body(usage: &Usage) -> Result<Vec<u8>, Failure> {
 }
 
 #[test]
-fn 上の帯に題と版と_3_つの見方を出し_どれも押せる() {
+fn 上の帯に題とバージョンと_3_つの見方を出し_どれも押せる() {
     for (lang, version, views) in [
         (
             Lang::Ja,
-            format!("版 {VERSION}"),
+            format!("バージョン {VERSION}"),
             ["概要", "レポート", "負荷との比較"],
         ),
         (

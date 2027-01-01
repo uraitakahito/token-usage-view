@@ -1,6 +1,6 @@
 # AI（Claude Code・Codex CLI）のトークンの使用量とコストを見せる画面と、それを配るサーバー（token-usage-view-server）。
 # server は crates/server、画面（egui。WebAssembly にして server が配る）は crates/app、
-# server と画面の両方が使う物（画面の名と版・答えの型）は crates/core。
+# server と画面の両方が使う物（画面の名とバージョン・答えの型）は crates/core。
 # データは castlist の API（読むだけ）から読む。呼ぶのは、その定義（Smithy。model/ に release の tag から取って置く）から
 # 作った呼ぶ側の crate（crates/castlist-client/）。server が呼ぶ（画面は呼ばない）。
 [workspace]
@@ -12,7 +12,7 @@ resolver = "3"
 default-members = ["crates/server", "crates/core", "crates/app"]
 
 [workspace.package]
-# 版はここだけに書く（上げ方は docs/src/release.md）。
+# バージョンはここだけに書く（上げ方は docs/src/release.md）。
 version = "0.3.4"
 edition = "2024"
 rust-version = "1.100"
